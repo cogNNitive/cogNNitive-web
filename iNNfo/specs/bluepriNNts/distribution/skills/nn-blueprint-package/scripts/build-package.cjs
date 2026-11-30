@@ -23,7 +23,7 @@
  */
 
 const { createHash } = require('node:crypto')
-const { readdir, readFile, stat, writeFile } = require('node:fs/promises')
+const { readdir, readFile, stat, writeFile, mkdir } = require('node:fs/promises')
 const { join, relative, sep } = require('node:path')
 
 /* vendor:nn-core:start */
@@ -118,6 +118,13 @@ function toPublicManifest(manifest) {
 }
 
 /**
+ * The command that installs the archive this README ships beside. install --blueprint-file is a
+ * subcommand of the skills manager, not of nn-mcp: nn-mcp is an MCP server with no install.
+ * The path is the one skills/nn-skills-lifecycle/SKILL.md gives for an installed machine.
+ */
+const INSTALL_COMMAND = 'node ~/.agents/skills/nn-skills-lifecycle/scripts/skills-manager.js'
+
+/**
  * The in-package README, rendered from the public projection of the manifest.
  *
  * `origin` is dropped before anything is written: the source domain cannot reach a published
@@ -135,7 +142,7 @@ function renderReadme(manifest) {
         [
           copy.install,
           '```',
-          `nn-mcp install --blueprint-file ${pub.name}_${pub.version}.zip`,
+          `${INSTALL_COMMAND} install --blueprint-file ${pub.name}_${pub.version}.zip`,
           '```',
         ].join('\n'),
       )
@@ -153,6 +160,89 @@ function renderReadme(manifest) {
     contents ? `## Contents\n\n${contents}\n\n` : '',
     license,
   ].join('')
+}
+
+/* ── published tree ─────────────────────────────────────────────── */
+
+/** The one machine file of a published package tree. */
+const PUBLISHED_VERSIONS_FILE = 'versions.json'
+
+/** `V_<x>-<y>-<z>` — the only version shape a package declares. */
+const VERSION_PATTERN = /^V_(\d+)-(\d+)-(\d+)$/
+
+/**
+ * The archive a version ships as. It is the same name `zipPackage` writes, so the tree and the
+ * packager cannot disagree about what a `versions.json` entry points at.
+ */
+function archiveNameFor(name, version) {
+  return `${name}_${version}.zip`
+}
+
+/**
+ * The published tree: `<base>/versions.json` plus the archives beside it.
+ *
+ * A package's structure is already defined by the blueprint it is written against, so a publisher
+ * who is compliant has nothing left to say. An agent therefore reads one file — this one — and
+ * the installer resolves the rest; there is no per-publisher instruction document.
+ *
+ * `digest` replaces the git `commit` a repository-published blueprint pins: a publisher on a
+ * static host has no commit to name, so the pin is the content itself. A version that cannot
+ * declare the sha256 of its archive cannot be curated, and is refused here rather than published
+ * and rejected later by whoever reads it.
+ *
+ * @param {{ name: string, versions: Array<{ version: string, digest: string }> }} tree
+ * @returns {{ files: Record<string, string> }} `[relative path]: exact file body`
+ */
+function renderPublishedTree(tree) {
+  const name = String(tree?.name ?? '').trim()
+  if (!name) throw new Error('published tree: needs the package name')
+
+  const listed = Array.isArray(tree?.versions) ? tree.versions : []
+  const versions = listed.map((entry, index) => {
+    const version = String(entry?.version ?? '').trim()
+    const where = `published tree: versions[${index}]`
+    if (!VERSION_PATTERN.test(version)) {
+      throw new Error(`${where}: version ${JSON.stringify(version)} is not V_<x>-<y>-<z>`)
+    }
+    const raw = String(entry?.digest ?? '')
+      .trim()
+      .replace(/^sha256:/i, '')
+    if (!/^[0-9a-f]{64}$/i.test(raw)) {
+      throw new Error(
+        `${where} (${version}): needs digest "sha256:<64 hex>", got ${JSON.stringify(entry?.digest ?? null)}. ` +
+          'A package that declares no digest cannot be curated.',
+      )
+    }
+    return { version, file: archiveNameFor(name, version), digest: `sha256:${raw.toLowerCase()}` }
+  })
+
+  // Oldest first: the install path takes the LAST entry of `versions.json`, so the newest
+  // version has to be last. Getting this backwards installs the oldest package silently.
+  const ordered = [...versions].sort((a, b) => {
+    const left = VERSION_PATTERN.exec(a.version).slice(1).map(Number)
+    const right = VERSION_PATTERN.exec(b.version).slice(1).map(Number)
+    for (let i = 0; i < 3; i += 1) {
+      if (left[i] !== right[i]) return left[i] - right[i]
+    }
+    return 0
+  })
+
+  return {
+    files: {
+      [PUBLISHED_VERSIONS_FILE]: `${JSON.stringify({ versions: ordered }, null, 2)}\n`,
+    },
+  }
+}
+
+/**
+ * The digest a built archive publishes: the sha256 of the zip's own bytes, which is what a
+ * consumer pins. Hashing the archive (not the tree) is what makes one file verify one install.
+ *
+ * @param {string} zipPath
+ * @returns {Promise<string>} 64 lowercase hex characters
+ */
+async function digestOfArchive(zipPath) {
+  return sha256(await readFile(zipPath))
 }
 
 /** Writes `contents` into the manifest and the rendered README beside it. Idempotent. */
@@ -430,6 +520,9 @@ module.exports = {
   hashPackage,
   toPublicManifest,
   renderReadme,
+  renderPublishedTree,
+  digestOfArchive,
+  archiveNameFor,
   writePackageArtifacts,
   createZip,
   zipPackage,
@@ -442,15 +535,16 @@ module.exports = {
 
 const { resolve: resolvePath, basename: baseName } = require('node:path')
 
-const USAGE = 'usage: build-package.cjs <package-dir> [--out <file.zip>] [--strip-origin] [--check]'
+const USAGE = 'usage: build-package.cjs <package-dir> [--out <file.zip>] [--strip-origin] [--publish <dir>] [--check]'
 
 function parseArgs(argv) {
-  const out = { dir: null, out: null, stripOrigin: false, check: false }
+  const out = { dir: null, out: null, stripOrigin: false, check: false, publish: null }
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i]
     if (arg === '--strip-origin') out.stripOrigin = true
     else if (arg === '--check') out.check = true
     else if (arg === '--out') out.out = argv[(i += 1)]
+    else if (arg === '--publish') out.publish = argv[(i += 1)]
     else if (!out.dir) out.dir = arg
   }
   return out
@@ -476,11 +570,44 @@ async function sampleProblems(dir) {
   return result.ok ? [] : result.problems.map(describeCoverageProblem)
 }
 
-async function compute(dir, opts) {
+/**
+ * The archive a run writes, resolved before anything is hashed. compute() must know it: a zip
+ * that sits beside the package is an artifact of a previous run, not content, and hashing it makes
+ * the manifest self-referential so --check can never pass again.
+ */
+function archiveFor(dir, manifest, opts) {
+  return resolvePath(
+    opts.out ?? join(dir, manifest.name + '_' + manifest.version + '.zip'),
+  )
+}
+
+/**
+ * Artifacts under the package root that must never enter contents[]: the archive this run
+ * writes, and any .zip at the root (an --out inside the tree from an earlier run). A relative
+ * --out is resolved against the process cwd by main, so it may sit outside dir; only paths
+ * inside the package are named here.
+ */
+async function archiveExcludes(dir, out) {
+  const inside = relative(dir, out).split(sep).join('/')
+  const excludes = inside.startsWith('..') ? [] : [inside]
+  for (const path of await listFiles(dir)) {
+    if (path.toLowerCase().endsWith('.zip')) excludes.push(path)
+  }
+  return excludes
+}
+
+async function compute(dir, opts, archive) {
   const manifestPath = join(dir, 'blueprint.json')
   const raw = JSON.parse(await readFile(manifestPath, 'utf-8'))
   const manifest = manifestFor(raw, opts)
-  const contents = await hashPackage(dir, { exclude: ['blueprint.json', 'README.md'] })
+  const contents = await hashPackage(dir, {
+    exclude: [
+      ...(opts.exclude ?? []),
+      'blueprint.json',
+      'README.md',
+      ...(await archiveExcludes(dir, archive)),
+    ],
+  })
   const next = { ...manifest, contents }
   return {
     manifest: next,
@@ -496,8 +623,64 @@ async function main(argv) {
     process.exit(2)
   }
   const dir = resolvePath(opts.dir)
-  const computed = await compute(dir, opts)
+  const raw = JSON.parse(await readFile(join(dir, 'blueprint.json'), 'utf-8'))
+  const archive = archiveFor(dir, raw, opts)
+  const computed = await compute(dir, opts, archive)
   const manifestText = JSON.stringify(computed.manifest, null, 2) + '\n'
+
+  // The published tree: the archive beside a versions.json that pins it by content. One machine
+  // file, no per-publisher instructions — a compliant package already declares everything.
+  if (opts.publish) {
+    if (computed.problems.length > 0) {
+      console.error(computed.problems.join('\n'))
+      process.exit(1)
+    }
+    const base = resolvePath(opts.publish)
+    const publishedArchive = join(
+      base,
+      archiveNameFor(computed.manifest.name, computed.manifest.version),
+    )
+    await mkdir(base, { recursive: true })
+    await writeFile(join(dir, 'blueprint.json'), manifestText, 'utf-8')
+    await writeFile(join(dir, 'README.md'), computed.readme, 'utf-8')
+    await zipPackage(dir, publishedArchive, { exclude: [baseName(publishedArchive)] })
+    const digest = await digestOfArchive(publishedArchive)
+    const tree = renderPublishedTree({
+      name: computed.manifest.name,
+      versions: [{ version: computed.manifest.version, digest }],
+    })
+
+    if (opts.check) {
+      let stale = 0
+      for (const [path, body] of Object.entries(tree.files)) {
+        const onDisk = await readFile(join(base, path), 'utf-8').catch(() => null)
+        if (onDisk === null) {
+          console.error(path + ' is missing')
+          stale += 1
+        } else if (onDisk !== body) {
+          console.error(path + ' is stale')
+          stale += 1
+        }
+      }
+      if (stale > 0) process.exit(1)
+      console.log('published tree is fresh')
+      return
+    }
+
+    for (const [path, body] of Object.entries(tree.files)) {
+      await writeFile(join(base, path), body, 'utf-8')
+    }
+    console.log(
+      JSON.stringify({
+        package: computed.manifest.name,
+        version: computed.manifest.version,
+        base,
+        archive: baseName(publishedArchive),
+        digest: 'sha256:' + digest,
+      }),
+    )
+    return
+  }
 
   if (opts.check) {
     const [onDiskManifest, onDiskReadme] = await Promise.all([
@@ -524,10 +707,7 @@ async function main(argv) {
   await writeFile(join(dir, 'blueprint.json'), manifestText, 'utf-8')
 
   await writeFile(join(dir, 'README.md'), computed.readme, 'utf-8')
-  const out = resolvePath(
-    opts.out ?? join(dir, computed.manifest.name + '_' + computed.manifest.version + '.zip'),
-  )
-  const zip = await zipPackage(dir, out, { exclude: [baseName(out)] })
+  const zip = await zipPackage(dir, archive, { exclude: [baseName(archive)] })
   console.log(JSON.stringify({ package: computed.manifest.name, version: computed.manifest.version, files: zip.files, archive: zip.outFile, bytes: zip.bytes }))
 }
 
