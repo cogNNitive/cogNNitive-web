@@ -9293,7 +9293,7 @@ var require_blueprint_channels = __commonJS({
     var os = require("os");
     var path2 = require("path");
     var { resolvePublished } = require_blueprint_provenance();
-    var { fetchString } = require_github_client();
+    var { fetchString, downloadFile } = require_github_client();
     var CHANNELS_FILE = "channels.json";
     function defaultChannelsFile(home = os.homedir()) {
       return path2.join(home, ".agents", CHANNELS_FILE);
@@ -9412,7 +9412,10 @@ var require_blueprint_channels = __commonJS({
       return { ...parseChannels(parsed, candidate), source: candidate };
     }
     async function resolveBlueprintInChannels(request, deps = {}) {
-      const resolvedDeps = { fetchString: deps.fetchString || fetchString };
+      const resolvedDeps = {
+        fetchString: deps.fetchString || fetchString,
+        downloadFile: deps.downloadFile || downloadFile
+      };
       const name = String(request.name || "").trim();
       if (!name) throw new Error("resolveBlueprintInChannels: a blueprint name is required");
       const consentThirdParty = request.consentThirdParty === true;
@@ -10169,6 +10172,12 @@ var require_skills_commands = __commonJS({
       }
       return names;
     }
+    function pinPrefix(entry) {
+      const commit = typeof entry.commit === "string" ? entry.commit : "";
+      if (commit !== "") return commit.slice(0, 7);
+      const digest = typeof entry.digest === "string" ? entry.digest.replace(/^sha256:/i, "") : "";
+      return digest === "" ? "unknown" : digest.slice(0, 7);
+    }
     async function installBlueprintAtCommit(template, blueprintsDir, state, skillsDir) {
       const isMdFile = template.path.endsWith(".md") || template.path.endsWith(".markdown");
       const fileName = template.name.endsWith(".md") ? template.name : `${template.name}.md`;
@@ -10913,6 +10922,7 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
         catalogError = err;
       }
       let plan;
+      let digestPinned = false;
       if (entry) {
         if (!entry.release_tag) {
           const hasChannelSource = Boolean(
@@ -10974,11 +10984,12 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
           );
         }
         const hit = (
-          /** @type {{ channel: { name: string, distribution_url: string }, distribution_url: string, entry: { version: string, tag: string | null, commit: string } }} */
+          /** @type {{ channel: { name: string, distribution_url: string }, distribution_url: string, entry: { version: string, tag: string | null, commit?: string, digest?: string, file?: string } }} */
           resolved
         );
-        const parts = distributionUrlParts(hit.distribution_url);
-        if (!parts) {
+        digestPinned = !hit.entry.commit && Boolean(hit.entry.digest);
+        const parts = digestPinned ? null : distributionUrlParts(hit.distribution_url);
+        if (!digestPinned && !parts) {
           throw new Error(
             `blueprint '${name}' resolved in channel '${hit.channel.name}' but ${hit.distribution_url} cannot address a commit's tree`
           );
@@ -10986,16 +10997,21 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
         plan = {
           template: {
             name,
-            repo: parts.repo,
-            path: `${parts.blueprintPath}/spec_NN.md`,
+            repo: parts ? parts.repo : null,
+            path: parts ? `${parts.blueprintPath}/spec_NN.md` : null,
             version: hit.entry.version,
             tag: hit.entry.tag,
             ref: hit.entry.commit,
             commit: hit.entry.commit
           },
+          // A digest-pinned unit is installed by fetching the channel's own package address, so the
+          // hit's channel and URL travel with the plan instead of being restated later.
+          channel: hit.channel,
+          distribution_url: hit.distribution_url,
           header: [
             "Optional channel blueprint (on demand):",
-            `  - ${name} (${hit.entry.version}) from ${parts.repo} @ ${hit.entry.commit.slice(0, 7)}`,
+            // A commit-pinned hit reports its commit; a digest-pinned one has no commit to print.
+            `  - ${name} (${hit.entry.version}) from ${parts ? parts.repo : hit.channel.name} @ ${pinPrefix(hit.entry)}`,
             `  channel: ${hit.channel.name} \xB7 ${hit.channel.distribution_url}`
           ]
         };
@@ -11023,6 +11039,20 @@ routine step. Why and how: ${THIRD_PARTY_SKILL_DOC_URL}
         args.yes
       );
       if (!proceed) return;
+      if (digestPinned) {
+        const installed = await installBlueprintFromUrl({
+          url: plan.distribution_url,
+          blueprintsDir
+        });
+        if (installed.ok !== true) {
+          throw new Error(installed.code + ": " + installed.detail);
+        }
+        console.log(
+          `installed blueprint ${installed.name} (${installed.version}) from channel '${plan.channel.name}' (${installed.files} file(s) verified)`
+        );
+        console.log("  status: installed from channel, digest verified");
+        return;
+      }
       const state = loadState(args.stateFile);
       let projected = [];
       try {
@@ -11751,6 +11781,7 @@ Projected skills to agent directories:`);
       cmdInstallBlueprint,
       cmdInstallBlueprintFile,
       cmdInstallBlueprintUrl,
+      pinPrefix,
       loadBlueprintCatalog,
       findCatalogEntry,
       untrackedInstalledBlueprints,
