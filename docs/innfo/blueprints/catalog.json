@@ -139,25 +139,6 @@
         }
       ]
     },
-    "distribution": {
-      "name": "distribution",
-      "adopted": "V_0-2-6",
-      "tier": "free",
-      "access": "public",
-      "when_to_use": null,
-      "release_tag": "blueprints-v0.120.1",
-      "embedded_skills": [
-        "nn-blueprint-package"
-      ],
-      "versions": [
-        {
-          "blueprint_version": "V_0-2-6",
-          "spec_version": "V_0-5-0",
-          "title": "Distribution App",
-          "url": "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/distribution/spec_NN.md"
-        }
-      ]
-    },
     "documentation": {
       "name": "documentation",
       "adopted": "V_0-4-1",
