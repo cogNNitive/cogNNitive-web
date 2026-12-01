@@ -245,15 +245,15 @@
     },
     "organization": {
       "name": "organization",
-      "adopted": "V_0-4-1",
+      "adopted": "V_0-4-2",
       "tier": "free",
       "access": "public",
       "when_to_use": null,
-      "release_tag": "blueprints-v0.117.3",
+      "release_tag": null,
       "embedded_skills": [],
       "versions": [
         {
-          "blueprint_version": "V_0-4-1",
+          "blueprint_version": "V_0-4-2",
           "spec_version": "V_0-5-0",
           "title": "Organization App",
           "url": "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/organization/spec_NN.md"
@@ -400,15 +400,15 @@
     },
     "visual-catalog": {
       "name": "visual-catalog",
-      "adopted": "V_0-3-4",
+      "adopted": "V_0-3-5",
       "tier": "free",
       "access": "public",
       "when_to_use": null,
-      "release_tag": "blueprints-v0.117.3",
+      "release_tag": null,
       "embedded_skills": [],
       "versions": [
         {
-          "blueprint_version": "V_0-3-4",
+          "blueprint_version": "V_0-3-5",
           "spec_version": "V_0-5-0",
           "title": "Visual Catalog App",
           "url": "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/visual-catalog/spec_NN.md"
@@ -421,7 +421,7 @@
       "tier": "free",
       "access": "public",
       "when_to_use": null,
-      "release_tag": "blueprints-v0.117.3",
+      "release_tag": null,
       "embedded_skills": [],
       "versions": [
         {
