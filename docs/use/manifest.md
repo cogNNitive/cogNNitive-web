@@ -10,23 +10,23 @@ agent-bootstrap:
       repo: cogNNitive/cogNNitive-web
       path: skills/nn
       version: "V_3-4-3"
-      ref: "skills-v5.5.1"
-      commit: "175f41296d637d5ea84b4cf4984ac1b8b91ad3dd"
+      ref: "skills-v5.5.2"
+      commit: "1b6ab60f81507acba4b79da1ee478c46b60f427b"
       description: Primary Front Controller, ecosystem entry point, job loop menu ([s] Sources, [k] kNNowledge, [r] Review/Artifacts, [p] Procedures, [h] Help, [x] Cancel), system governance, and preflight readiness gate. Also the entry point for updating or installing the cogNNitive installation itself (skills-manager.js status first). Triggers: /nn, NN, nn, cognnitive, cognitive, start, router, update cognnitive, install cognnitive.
     - name: nn-sources
       repo: cogNNitive/cogNNitive-web
       path: skills/nn-sources
       version: "V_3-5-7"
-      ref: "skills-v5.5.1"
-      commit: "175f41296d637d5ea84b4cf4984ac1b8b91ad3dd"
+      ref: "skills-v5.5.2"
+      commit: "1b6ab60f81507acba4b79da1ee478c46b60f427b"
       requires: [nn-innfo, nn-preflight]
       description: Ingest documents (PDF, DOCX, XLSX), normalize them into citable sources with mandatory sidecar provenance, and keep source lineage in sync.
     - name: nn-innfo
       repo: cogNNitive/cogNNitive-web
       path: skills/nn-innfo
       version: "V_0-6-0"
-      ref: "skills-v5.5.1"
-      commit: "175f41296d637d5ea84b4cf4984ac1b8b91ad3dd"
+      ref: "skills-v5.5.2"
+      commit: "1b6ab60f81507acba4b79da1ee478c46b60f427b"
       description: Author, edit, and validate iNNfo kNNowledge with built-in step-by-step kNNowledge Creation Wizard.
       blueprints: [domaiNN]
       mcp:
@@ -41,31 +41,31 @@ agent-bootstrap:
       repo: cogNNitive/cogNNitive-web
       path: skills/nn-preflight
       version: "V_0-2-5"
-      ref: "skills-v5.5.1"
-      commit: "175f41296d637d5ea84b4cf4984ac1b8b91ad3dd"
+      ref: "skills-v5.5.2"
+      commit: "1b6ab60f81507acba4b79da1ee478c46b60f427b"
       description: Environment readiness gate (Tier 1/Tier 2/Tier 3) and canonical skill-location reference.
     - name: nn-update
       repo: cogNNitive/cogNNitive-web
       path: skills/nn-update
       version: "V_0-5-0"
-      ref: "skills-v5.5.1"
-      commit: "175f41296d637d5ea84b4cf4984ac1b8b91ad3dd"
+      ref: "skills-v5.5.2"
+      commit: "1b6ab60f81507acba4b79da1ee478c46b60f427b"
       requires: [nn-preflight]
       description: Guided, consent-gated Blueprint Lineage Reconciliation of a domaiNN to the latest adopted iNNfo Level-2 bluepriNNts.
     - name: nn-skills-lifecycle
       repo: cogNNitive/cogNNitive-web
       path: skills/nn-skills-lifecycle
       version: "V_1-3-1"
-      ref: "skills-v5.5.1"
-      commit: "175f41296d637d5ea84b4cf4984ac1b8b91ad3dd"
+      ref: "skills-v5.5.2"
+      commit: "1b6ab60f81507acba4b79da1ee478c46b60f427b"
       requires: [nn-preflight]
       description: Audit, update, and maintain cogNNitive skills.
     - name: nn-blueprint-package
       repo: cogNNitive/cogNNitive-web
       path: skills/nn-blueprint-package
       version: "V_0-2-0"
-      ref: "skills-v5.5.1"
-      commit: "175f41296d637d5ea84b4cf4984ac1b8b91ad3dd"
+      ref: "skills-v5.5.2"
+      commit: "1b6ab60f81507acba4b79da1ee478c46b60f427b"
       description: Package and publish an owned bluepriNNt from a domaiNN (archive plus versions.json), and fork an installed one. Triggers: package a domain as a blueprint, publish blueprint, blueprint package, nn-blueprint-package.
   blueprints:
     - name: domaiNN
