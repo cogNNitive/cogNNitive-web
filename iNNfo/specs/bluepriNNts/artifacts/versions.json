@@ -1,0 +1,14 @@
+{
+  "versions": [
+    {
+      "version": "V_0-5-3",
+      "tag": "blueprints-v0.126.1",
+      "commit": "7faa2da63d5e49602cd20c75d1d79370b001a024"
+    },
+    {
+      "version": "V_0-5-2",
+      "tag": "blueprints-v0.110.2",
+      "commit": "39da492debdffaf3b56bbc69cc4a4f743c14ee87"
+    }
+  ]
+}
