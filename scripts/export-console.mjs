@@ -534,7 +534,11 @@ function scanReadWarning(operation, target, err) {
 /** Recursively find every non-sidecar `*_NN.md` file under `dir`, skipping heavy dirs. */
 async function findModelFiles(dir, onWarning = writeExportWarning) {
   const out = []
-  const skip = new Set(['node_modules', '.git', '.cogNNitive', 'artifacts', 'dist', 'docs'])
+  // `tests` holds fixtures, not models: a package ships its own fixtures under
+  // `tests/fixtures/`, and some of them deliberately carry retired grammar to prove
+  // the engine rejects it. Walking them exports a fixture as a model of the domaiNN
+  // and fails the run on a file no one meant to compile.
+  const skip = new Set(['node_modules', '.git', '.cogNNitive', 'artifacts', 'dist', 'docs', 'tests'])
   async function walk(d) {
     let entries
     try {
