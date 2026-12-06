@@ -118,35 +118,35 @@ agent-bootstrap:
       commit: "29634ae8d82ee125c77dd69e2705bdb2e4f4ee05"
   console-assets:
     - file: iNNfo/specs/bluepriNNts/console/nn-console.bundle.js
-      version: "0.78.0"
-      ref: "nn-console-v0.78.0"
-      commit: "ddfa21ef099471951d97ec41eced35e179e003c6"
-      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/ddfa21ef099471951d97ec41eced35e179e003c6/iNNfo/specs/bluepriNNts/console/nn-console.bundle.js
+      version: "0.79.0"
+      ref: "nn-console-v0.79.0"
+      commit: "336b7860b6be7f3915af938dec3b2e38cf5f3080"
+      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/336b7860b6be7f3915af938dec3b2e38cf5f3080/iNNfo/specs/bluepriNNts/console/nn-console.bundle.js
     - file: iNNfo/specs/bluepriNNts/console/artifact_shell.html
-      version: "0.78.0"
-      ref: "nn-console-v0.78.0"
-      commit: "ddfa21ef099471951d97ec41eced35e179e003c6"
-      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/ddfa21ef099471951d97ec41eced35e179e003c6/iNNfo/specs/bluepriNNts/console/artifact_shell.html
+      version: "0.79.0"
+      ref: "nn-console-v0.79.0"
+      commit: "336b7860b6be7f3915af938dec3b2e38cf5f3080"
+      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/336b7860b6be7f3915af938dec3b2e38cf5f3080/iNNfo/specs/bluepriNNts/console/artifact_shell.html
     - file: scripts/export-console.mjs
-      version: "0.78.0"
-      ref: "nn-console-v0.78.0"
-      commit: "ddfa21ef099471951d97ec41eced35e179e003c6"
-      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/ddfa21ef099471951d97ec41eced35e179e003c6/scripts/export-console.mjs
+      version: "0.79.0"
+      ref: "nn-console-v0.79.0"
+      commit: "336b7860b6be7f3915af938dec3b2e38cf5f3080"
+      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/336b7860b6be7f3915af938dec3b2e38cf5f3080/scripts/export-console.mjs
     - file: scripts/console-views.mjs
-      version: "0.78.0"
-      ref: "nn-console-v0.78.0"
-      commit: "ddfa21ef099471951d97ec41eced35e179e003c6"
-      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/ddfa21ef099471951d97ec41eced35e179e003c6/scripts/console-views.mjs
+      version: "0.79.0"
+      ref: "nn-console-v0.79.0"
+      commit: "336b7860b6be7f3915af938dec3b2e38cf5f3080"
+      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/336b7860b6be7f3915af938dec3b2e38cf5f3080/scripts/console-views.mjs
     - file: iNNfo/specs/bluepriNNts/console/nn-ui.css
-      version: "0.78.0"
-      ref: "nn-console-v0.78.0"
-      commit: "ddfa21ef099471951d97ec41eced35e179e003c6"
-      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/ddfa21ef099471951d97ec41eced35e179e003c6/iNNfo/specs/bluepriNNts/console/nn-ui.css
+      version: "0.79.0"
+      ref: "nn-console-v0.79.0"
+      commit: "336b7860b6be7f3915af938dec3b2e38cf5f3080"
+      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/336b7860b6be7f3915af938dec3b2e38cf5f3080/iNNfo/specs/bluepriNNts/console/nn-ui.css
     - file: iNNfo/specs/bluepriNNts/console/console-payload.generated.cjs
-      version: "0.78.0"
-      ref: "nn-console-v0.78.0"
-      commit: "ddfa21ef099471951d97ec41eced35e179e003c6"
-      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/ddfa21ef099471951d97ec41eced35e179e003c6/iNNfo/specs/bluepriNNts/console/console-payload.generated.cjs
+      version: "0.79.0"
+      ref: "nn-console-v0.79.0"
+      commit: "336b7860b6be7f3915af938dec3b2e38cf5f3080"
+      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/336b7860b6be7f3915af938dec3b2e38cf5f3080/iNNfo/specs/bluepriNNts/console/console-payload.generated.cjs
   workflows:
     - id: knowledge
       label: Create iNNfo kNNowledge
@@ -191,7 +191,7 @@ on a machine is recorded per-machine in `~/.agents/bootstrap-state.json` (like l
    - DomaiNN Flat Fallback: `./specs/bluepriNNts/<name>/spec_NN.md` or `./specs/`
    - Global User Cache: `~/.agents/bluepriNNts/<name>/<version>/`
    - Installed Skills Directory: `~/.agents/skills/*/specs/bluepriNNts/<name>/<version>/`
-   Hydration into the domaiNN `./specs/bluepriNNts/<name>/<version>/` is atomic and write-once immutable.
+   `hydrate_blueprint` copies the installed package into the flat domaiNN folder `./specs/bluepriNNts/<name>/` and records it in `./specs/bluepriNNts/.blueprint-lock.json`; it refuses to overwrite an owned folder (`NOT_INSTALLED_COPY`) or a locally modified copy.
 8. Attached SOP procedures (`procedures/`) and agent skills (`skills/`) declared in bluepriNNt frontmatter are dynamically discovered up to depth 10 via `list_blueprint_procedures` and `list_blueprint_skills`. Skills embedded in a package (`skills/<name>/SKILL.md`) are listed with `embedded: true` and a resolved `path`.
 9. Present the `workflows[]` as a menu and hand over to the chosen skill.
 
