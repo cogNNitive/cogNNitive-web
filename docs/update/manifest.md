@@ -79,50 +79,50 @@ agent-bootstrap:
       repo: cogNNitive/cogNNitive-web
       path: iNNfo/specs/bluepriNNts/domaiNN/spec_NN.md
       version: "V_0-4-2"
-      ref: "blueprints-v0.149.0"
-      commit: "05ec28cc107a3f6c5986d560c631bb6e00f0ebc5"
+      ref: "blueprints-v0.150.0"
+      commit: "f77c4a70d9560e25d5757899f10a02e2f3f59182"
     - name: changes
       repo: cogNNitive/cogNNitive-web
       path: iNNfo/specs/bluepriNNts/changes/spec_NN.md
       version: "V_0-19-0"
-      ref: "blueprints-v0.149.0"
-      commit: "05ec28cc107a3f6c5986d560c631bb6e00f0ebc5"
+      ref: "blueprints-v0.150.0"
+      commit: "f77c4a70d9560e25d5757899f10a02e2f3f59182"
     - name: sidecar
       repo: cogNNitive/cogNNitive-web
       path: iNNfo/specs/bluepriNNts/sidecar/spec_NN.md
       version: "V_0-3-0"
-      ref: "blueprints-v0.149.0"
-      commit: "05ec28cc107a3f6c5986d560c631bb6e00f0ebc5"
+      ref: "blueprints-v0.150.0"
+      commit: "f77c4a70d9560e25d5757899f10a02e2f3f59182"
     - name: sources
       repo: cogNNitive/cogNNitive-web
       path: iNNfo/specs/bluepriNNts/sources/spec_NN.md
       version: "V_0-5-0"
-      ref: "blueprints-v0.149.0"
-      commit: "05ec28cc107a3f6c5986d560c631bb6e00f0ebc5"
+      ref: "blueprints-v0.150.0"
+      commit: "f77c4a70d9560e25d5757899f10a02e2f3f59182"
     - name: artifacts
       repo: cogNNitive/cogNNitive-web
       path: iNNfo/specs/bluepriNNts/artifacts/spec_NN.md
       version: "V_0-7-0"
-      ref: "blueprints-v0.149.0"
-      commit: "05ec28cc107a3f6c5986d560c631bb6e00f0ebc5"
+      ref: "blueprints-v0.150.0"
+      commit: "f77c4a70d9560e25d5757899f10a02e2f3f59182"
     - name: procedures
       repo: cogNNitive/cogNNitive-web
       path: iNNfo/specs/bluepriNNts/procedures/spec_NN.md
       version: "V_0-9-0"
-      ref: "blueprints-v0.149.0"
-      commit: "05ec28cc107a3f6c5986d560c631bb6e00f0ebc5"
+      ref: "blueprints-v0.150.0"
+      commit: "f77c4a70d9560e25d5757899f10a02e2f3f59182"
     - name: executions
       repo: cogNNitive/cogNNitive-web
       path: iNNfo/specs/bluepriNNts/executions/spec_NN.md
       version: "V_0-8-0"
-      ref: "blueprints-v0.149.0"
-      commit: "05ec28cc107a3f6c5986d560c631bb6e00f0ebc5"
+      ref: "blueprints-v0.150.0"
+      commit: "f77c4a70d9560e25d5757899f10a02e2f3f59182"
     - name: blank
       repo: cogNNitive/cogNNitive-web
       path: iNNfo/specs/bluepriNNts/blank/spec_NN.md
       version: "V_0-4-3"
-      ref: "blueprints-v0.149.0"
-      commit: "05ec28cc107a3f6c5986d560c631bb6e00f0ebc5"
+      ref: "blueprints-v0.150.0"
+      commit: "f77c4a70d9560e25d5757899f10a02e2f3f59182"
   console-assets:
     - file: iNNfo/specs/bluepriNNts/console/nn-console.bundle.js
       version: "0.94.0"
