@@ -533,6 +533,73 @@
   }
 
   /**
+   * The procedure's own inputs, derived from its step graph (issue #1532): the artifacts its
+   * steps read and no step of the procedure produces, then the parameter slots a run supplies.
+   * The header declares neither, so the sweep keeps the two sides one derivation.
+   */
+  function derivedInputsOf(entry) {
+    var graph = (entry && entry.graph) || {}
+    var steps = graph.steps || {}
+    var artifacts = graph.artifacts || {}
+    var produced = {}
+    var consumed = {}
+    Object.keys(steps).forEach(function (slug) {
+      var step = steps[slug] || {}
+      ;(step.outputs || []).forEach(function (a) {
+        produced[a] = true
+      })
+      ;(step.inputs || []).forEach(function (a) {
+        consumed[a] = true
+      })
+    })
+    var slugs = []
+    Object.keys(consumed).forEach(function (slug) {
+      if (!produced[slug] && slugs.indexOf(slug) === -1) slugs.push(slug)
+    })
+    var items = slugs.map(function (slug) {
+      return { slug: slug, name: (artifacts[slug] || {}).name || slug }
+    })
+    ;(graph.slots || []).forEach(function (slot) {
+      items.push({ slug: slot, name: slot, slot: true })
+    })
+    return { artifacts: slugs, slots: (graph.slots || []).slice(), items: items }
+  }
+
+  /**
+   * The artifacts the procedure outputs, derived from its step graph (issue #1532), in the
+   * order its steps declare them: a final output no step of the procedure consumes, and an
+   * intermediate handoff one step produces and another reads.
+   */
+  function derivedOutputsOf(entry) {
+    var graph = (entry && entry.graph) || {}
+    var steps = graph.steps || {}
+    var artifacts = graph.artifacts || {}
+    var consumed = {}
+    Object.keys(steps).forEach(function (slug) {
+      ;((steps[slug] || {}).inputs || []).forEach(function (a) {
+        consumed[a] = true
+      })
+    })
+    var items = []
+    var final = []
+    var handoffs = []
+    Object.keys(steps).forEach(function (slug) {
+      ;((steps[slug] || {}).outputs || []).forEach(function (a) {
+        if (
+          items.some(function (i) {
+            return i.slug === a
+          })
+        )
+          return
+        var isHandoff = !!consumed[a]
+        ;(isHandoff ? handoffs : final).push(a)
+        items.push({ slug: a, name: (artifacts[a] || {}).name || a, final: !isHandoff })
+      })
+    })
+    return { final: final, handoffs: handoffs, items: items }
+  }
+
+  /**
    * The step's call as the called Procedure's Knowledge Unit badge: a click opens that
    * Procedure's sheet in the Navigator. A slot call names the slot; an unresolved slug
    * stays plain text.
@@ -623,7 +690,6 @@
     }
 
     var facts = makeNode(doc, 'div', 'exec-step-facts')
-    if (step.produces) facts.appendChild(makeNode(doc, 'div', 'exec-step-fact', 'Produces: ' + step.produces))
     var calls = callFact(doc, o)
     if (calls) facts.appendChild(calls)
     var artifactRow = o.artifactRow || artifactNamesRow(doc, o.artifacts || {})
@@ -709,7 +775,6 @@
         condition: f.condition,
         decision: f.decision,
         command: f.command,
-        produces: f.produces,
         next: [],
         inputs: [],
         outputs: [],
@@ -1202,11 +1267,7 @@
       var f = header.fields || {}
       var ficha = make('div', 'proc-ficha')
       if (f.summary) ficha.appendChild(make('div', 'proc-ficha-summary', f.summary))
-      ;[
-        ['category', 'Category'],
-        ['inputs_required', 'Inputs required'],
-        ['outputs_expected', 'Outputs expected'],
-      ].forEach(function (pair) {
+      ;[['category', 'Category']].forEach(function (pair) {
         if (f[pair[0]])
           ficha.appendChild(make('div', 'proc-ficha-' + pair[0], pair[1] + ': ' + f[pair[0]]))
       })
@@ -3756,6 +3817,37 @@
         }
         // The note travels with the decision: it stays on the request row as its reason.
         if (given) fields.requested_value = given
+        // The template's fields the person filled travel with the completion, so the runner
+        // records them as the run inputs the next step reads.
+        var captured =
+          hostEl && hostEl.querySelectorAll
+            ? Array.prototype.slice.call(
+                hostEl.querySelectorAll('[data-proc-capture-field]'),
+              )
+            : []
+        if (captured.length) {
+          var missing = captured.filter(function (f) {
+            return !String(f.value || '').trim()
+          })
+          if (missing.length) {
+            if (errorEl)
+              errorEl.textContent =
+                'Fill every template field before completing: ' +
+                missing
+                  .map(function (f) {
+                    return f.getAttribute('data-proc-capture-field')
+                  })
+                  .join(', ') +
+                '.'
+            return
+          }
+          fields.requested_inputs = JSON.stringify(
+            captured.reduce(function (acc, f) {
+              acc[f.getAttribute('data-proc-capture-field')] = f.value
+              return acc
+            }, {}),
+          )
+        }
         // The deliverables travel on the completion only, never on its start.
         var outs = requestedOutputsOf(state, step)
         if (outs.error) {
@@ -3794,6 +3886,39 @@
       selectedStep = null
       savedNote = null
       render()
+    }
+
+    // ---- Capture: the template fields a run asks its person for ----
+    /**
+     * The capture form of a template run. The exporter puts `template` and `instance` on the
+     * run (captureTemplateOf); `captureFields` turns them into the list of fields to ask for.
+     * Each rendered input is one field of the instance element, and the typed value travels
+     * on the completion as `requested_value` so the runner records it as the run input.
+     */
+    function renderCaptureFields(box, state, run) {
+      var plan = captureFields(run)
+      if (!plan || !plan.filter.length) return
+      var form = make('div', 'proc-capture-form')
+      form.setAttribute('data-proc-capture-fields', plan.element)
+      form.appendChild(make('div', 'proc-actions-title', 'Template fields'))
+      plan.filter.forEach(function (name) {
+        var row = make('label', 'proc-capture-row')
+        row.setAttribute('data-proc-capture-row', name)
+        row.appendChild(make('span', 'proc-capture-label', name))
+        var input = make('input', 'proc-capture-input')
+        input.type = 'text'
+        input.setAttribute('data-proc-capture-field', name)
+        input.setAttribute('aria-label', name)
+        var rowValues = (run.model && run.model.inputs) || {}
+        var slug = name
+          .replace(/[^A-Za-z0-9]+/g, '-')
+          .replace(/^-|-$/g, '')
+          .toLowerCase()
+        if (rowValues[slug] && rowValues[slug].value) input.value = rowValues[slug].value
+        row.appendChild(input)
+        form.appendChild(row)
+      })
+      box.appendChild(form)
     }
 
     // ---- Private run outputs: the deliverable a person writes for their step ----
@@ -4069,6 +4194,9 @@
         renderOutputEditors(box, state, state.currentStep, err, syncOutputs)
         box.appendChild(outputHint)
       }
+      // A run that renders a template collects its instance fields here: the step the
+      // procedure calls "capture" is where the person fills what the template substitutes.
+      if (completes) renderCaptureFields(box, state, activeRun)
       var primary = make('div', 'proc-branches')
       if (choices.length > 1) {
         // One primary button per branch: the person answers the question in one click.
@@ -5559,25 +5687,56 @@
         wrap.appendChild(facts)
       }
 
-      // Contract: what goes in, what comes out — side by side, read left to right.
-      var ioKeys = sheetNonEmpty(fields, ['inputs_required', 'outputs_expected'])
-      if (ioKeys.length) {
+      // Contract: what goes in, what comes out — side by side, read left to right. Both sides are
+      // derived from the step graph (nn-core `procedureGraph`), never declared in the header.
+      var derivedIn = derivedInputsOf(entry)
+      var derivedOut = derivedOutputsOf(entry)
+      if (derivedIn.items.length || derivedOut.items.length) {
         var io = makeNode(doc, 'div', 'ptv-overview-io')
-        ioKeys.forEach(function (k, i) {
-          if (i > 0) io.appendChild(makeNode(doc, 'span', 'ptv-overview-io-arrow', '→'))
-          var col = makeNode(doc, 'section', 'ptv-overview-io-col')
-          col.setAttribute('data-ptv-io', k)
-          col.appendChild(
-            makeNode(doc, 'h4', 'ptv-overview-heading', k === 'inputs_required' ? 'Inputs' : 'Outputs'),
-          )
-          var valueNode =
-            ui && typeof ui.FieldValue === 'function'
-              ? ui.FieldValue({ name: k, value: fields[k], type: undefined }, { doc: doc })
-              : null
-          col.appendChild(valueNode || makeNode(doc, 'p', 'ptv-overview-io-text', text(fields[k])))
-          io.appendChild(col)
-        })
+        if (derivedIn.items.length)
+          io.appendChild(ioColumn('inputs', 'Inputs', derivedIn.items, false))
+        if (derivedIn.items.length && derivedOut.items.length)
+          io.appendChild(makeNode(doc, 'span', 'ptv-overview-io-arrow', '→'))
+        if (derivedOut.items.length) {
+          var outCol = ioColumn('outputs', 'Outputs', derivedOut.items, true)
+          if (derivedOut.handoffs.length)
+            outCol.appendChild(
+              makeNode(
+                doc,
+                'p',
+                'ptv-overview-io-note',
+                'Includes ' +
+                  derivedOut.handoffs.length +
+                  ' intermediate handoff' +
+                  (derivedOut.handoffs.length === 1 ? '' : 's') +
+                  ' a later step reads.',
+              ),
+            )
+          io.appendChild(outCol)
+        }
         wrap.appendChild(io)
+      }
+
+      /** One side of the contract: the derived chips, in the order the steps declare them. */
+      function ioColumn(key, heading, items, isOutput) {
+        var col = makeNode(doc, 'section', 'ptv-overview-io-col')
+        col.setAttribute('data-ptv-io', key)
+        col.appendChild(makeNode(doc, 'h4', 'ptv-overview-heading', heading))
+        var list = makeNode(doc, 'div', 'proc-artifact-list ptv-overview-io-list')
+        items.forEach(function (item) {
+          var chip = makeNode(doc, 'div', 'proc-artifact')
+          chip.setAttribute('data-proc-artifact', item.slug)
+          if (item.slot) chip.setAttribute('data-proc-slot', item.slug)
+          if (isOutput) chip.setAttribute('data-proc-final', item.final ? 'final' : 'handoff')
+          chip.appendChild(makeNode(doc, 'span', 'proc-artifact-name', item.name || item.slug))
+          if (isOutput)
+            chip.appendChild(
+              makeNode(doc, 'span', 'proc-artifact-state', item.final ? 'final' : 'handoff'),
+            )
+          list.appendChild(chip)
+        })
+        col.appendChild(list)
+        return col
       }
 
       // Anything else the bluepriNNt declares, in the console's own field rows.
@@ -5587,8 +5746,6 @@
         sources: true,
         source: true,
         category: true,
-        inputs_required: true,
-        outputs_expected: true,
       }
       var rest = Object.keys(fields).filter(function (k) {
         return !placed[k] && text(fields[k]).trim() !== ''

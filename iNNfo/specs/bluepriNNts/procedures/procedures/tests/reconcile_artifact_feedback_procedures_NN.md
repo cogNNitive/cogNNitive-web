@@ -2,7 +2,7 @@
 <!-- Fixture: a suite copies this document into a disposable domaiNN. It is not a shipped procedure and the procedure gate never scans a tests/ folder. -->
 level: 3
 parent_spec:
-  name: "procedures_V_0-10-0"
+  name: "procedures_V_0-11-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-4-0"
 title: "Artifact Dual-Emission, Review & Feedback Reconciliation Procedure"
@@ -15,8 +15,6 @@ slug:: reconcile-artifact-feedback
 short_name:: Reconcile artifact feedback
 category:: transformation
 summary:: Governs dual-emission of deliverables (published vs. reviewer_review), embeds language-aware reviewer instructions and filename conventions, extracts reviewer attribution and annotations forensically from DOCX/Markdown, triages discrepancies in 4 layers, resolves human intent, and updates upstream iNNfo domain models.
-inputs_required:: @reviewed-deliverable-document
-outputs_expected:: @published-final-deliverable
 tags:: [procedure, dual-emission, review, feedback, reconciliation, docx, lineage]
 
 Covers one reviewed deliverable from its dual-emission pair to a published final document and the upstream models the review corrected. It does not cover generating the domain content a deliverable reports, and it does not cover a review that arrives without its `_review.docx` name. It starts when a reviewed deliverable lands in `artifacts/`.
@@ -38,7 +36,7 @@ Compile the clean published deliverable `{Stem}_V_{Version}.docx` with no editor
 slug:: step-1-forensic-ingestion-and-attribution-extraction
 step_type:: task
 next:: @step-2-lineage-and-upstream-dependency-mapping
-input:: @reviewed-deliverable-document
+input:: artifacts/
 output:: @normalized-extraction-and-annotation-bundle
 output_status:: verified
 tool:: @pandoc-converter
@@ -51,7 +49,7 @@ Read `reviewer_slug` from the filename grammar `^{Stem}_V_{Version}_{reviewer_sl
 slug:: step-2-lineage-and-upstream-dependency-mapping
 step_type:: task
 next:: @step-3-four-layer-discrepancy-triaging
-input:: @workspace-lineage-manifest
+input:: workspace_NN.md
 output:: @upstream-dependency-map
 output_status:: verified
 tool:: @innfo-mcp-server
@@ -142,12 +140,6 @@ format:: docx
 storage:: artifacts/
 description:: Deliverable generated specifically for human review, containing embedded localized instructions and named with `_reviewer_review.docx`.
 
-## NN Artifact: Reviewed Deliverable Document
-slug:: reviewed-deliverable-document
-format:: docx
-storage:: artifacts/
-description:: The document returned by the reviewer, named following `{Stem}_V_{Version}_{reviewer_slug}_review.docx`.
-
 ## NN Artifact: Published Final Deliverable
 slug:: published-final-deliverable
 format:: docx
@@ -160,12 +152,6 @@ required:: false
 format:: markdown
 storage:: system_temp
 description:: Plain text extraction, XML comments, Track Changes, and reviewer metadata extracted via Pandoc.
-
-## NN Artifact: Workspace Manifest and Lineage Record
-slug:: workspace-lineage-manifest
-format:: iNNfo
-storage:: workspace_NN.md
-description:: Central workspace lineage index recording models, sources, artifacts, and procedures.
 
 ## NN Artifact: Upstream Dependency Map
 slug:: upstream-dependency-map
@@ -261,13 +247,13 @@ description:: Project lead making definitive decisions on business truth and app
 | Step 6 - Artifact Sanitization and Lineage Registration | Uses | Uses | - | Uses |
 
 # NN matrices: work-artifacts matrix
-| Work \ Artifact | Review Scaffold Deliverable | Reviewed Deliverable Document | Four-Layer Triage Report | Updated Domain Model | Published Final Deliverable |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| Step 0 - Dual-Emission Deliverable Generation | Creates | - | - | Reviews | Creates |
-| Step 1 - Forensic Ingestion and Attribution Extraction | - | Reviews | - | - | - |
-| Step 2 - Lineage and Upstream Dependency Mapping | - | Reviews | - | - | - |
-| Step 3 - Four-Layer Discrepancy Triaging | - | Reviews | Creates | - | - |
-| Step 4 - User Intent Decision Gate | - | - | Reviews | - | - |
-| Step 5 - Upstream Model and Template Mutation | - | - | Reviews | Modifies | - |
-| Record Editorial Cut | - | - | - | - | - |
-| Step 6 - Artifact Sanitization and Lineage Registration | - | - | - | Validates | Creates |
+| Work \ Artifact | Review Scaffold Deliverable | Four-Layer Triage Report | Updated Domain Model | Published Final Deliverable |
+| :--- | :---: | :---: | :---: | :---: |
+| Step 0 - Dual-Emission Deliverable Generation | Creates | - | Reviews | Creates |
+| Step 1 - Forensic Ingestion and Attribution Extraction | - | - | - | - |
+| Step 2 - Lineage and Upstream Dependency Mapping | - | - | - | - |
+| Step 3 - Four-Layer Discrepancy Triaging | - | Creates | - | - |
+| Step 4 - User Intent Decision Gate | - | Reviews | - | - |
+| Step 5 - Upstream Model and Template Mutation | - | Reviews | Modifies | - |
+| Record Editorial Cut | - | - | - | - |
+| Step 6 - Artifact Sanitization and Lineage Registration | - | - | Validates | Creates |

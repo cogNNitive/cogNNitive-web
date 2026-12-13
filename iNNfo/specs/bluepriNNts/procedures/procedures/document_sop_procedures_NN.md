@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-10-0"
+  name: "procedures_V_0-11-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-6-0"
 title: "Standard Operating Procedure: Documenting Procedures in iNNfo"
@@ -29,8 +29,6 @@ slug:: procedure-documentation-lifecycle
 short_name:: Document a procedure
 category:: transformation
 summary:: Master lifecycle procedure for transforming unstructured business workflows and operational routines into fully validated iNNfo Level 3 Procedure models.
-inputs_required:: @process-intake-brief
-outputs_expected:: @validated-innfo-level-3-model
 tags:: [procedure, governance, dogfooding, documentation-lifecycle]
 
 Covers one business process from its intake brief to a validated Level 3 procedure model. It does not cover publishing the model, and it does not cover a process whose owner never approves its scope. It starts when a process owner submits an intake brief.
@@ -39,7 +37,7 @@ Covers one business process from its intake brief to a validated Level 3 procedu
 slug:: scope-trigger-identification
 step_type:: task
 next:: @scope-approval
-input:: @process-intake-brief
+input:: {intake}
 output:: @procedure-scope-definition
 tool:: @cognnitive-modeler
 executor:: agent
@@ -139,13 +137,6 @@ Record the unresolved validation findings and finish with outcome `failed`. Leav
 
 # NN Artifact
 
-## NN Artifact: Process Intake Brief
-slug:: process-intake-brief
-kind:: file
-at:: {intake}
-verify:: file:{intake}
-Initial document describing business requirements, rough operational steps, and target actors.
-
 ## NN Artifact: Procedure Scope Definition
 slug:: procedure-scope-definition
 verify:: human
@@ -234,10 +225,10 @@ Runs automated verification gates, validates MCP compliance, and approves model 
 | Integrity & Syntax Verification | - | - | - | Uses |
 
 # NN matrices: work-artifacts matrix
-| Work \ Artifact | Process Intake Brief | Procedure Scope Definition | Decomposed Step Hierarchy | Toolchain & Dependency Map | RACI Accountability Matrix | Validated iNNfo Level 3 Model |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| Scope & Trigger Identification | Validates | Creates | - | - | - | - |
-| Workflow Step Decomposition | - | Reviews | Creates | - | - | - |
-| Artifact & Tool Attachment | - | - | Reviews | Creates | - | - |
-| RACI Governance Assignment | - | - | - | Reviews | Creates | - |
-| Integrity & Syntax Verification | - | - | - | - | Reviews | Creates |
+| Work \ Artifact | Procedure Scope Definition | Decomposed Step Hierarchy | Toolchain & Dependency Map | RACI Accountability Matrix | Validated iNNfo Level 3 Model |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| Scope & Trigger Identification | Creates | - | - | - | - |
+| Workflow Step Decomposition | Reviews | Creates | - | - | - |
+| Artifact & Tool Attachment | - | Reviews | Creates | - | - |
+| RACI Governance Assignment | - | - | Reviews | Creates | - |
+| Integrity & Syntax Verification | - | - | - | Reviews | Creates |

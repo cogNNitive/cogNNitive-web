@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-10-0"
+  name: "procedures_V_0-11-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-4-0"
 title: "Media and Tabular Source Ingestion Procedure"
@@ -14,8 +14,6 @@ slug:: import-media-and-tabular-sources
 short_name:: Import media sources
 category:: transformation
 summary:: Brings one or more locators into sources/import/ with a sidecar, then routes each source by format (video, audio, tabular, visual) to the procedure that reads it, and reports per-locator outcomes.
-inputs_required:: @import-request
-outputs_expected:: @import-report
 tags:: [procedure, import, sources, video, audio, tabular, visual, sidecar]
 
 Covers one import request from the locators a person names to a reported set of imported sources. It does not cover text and PDF ingestion, which the sources blueprint owns, and it does not cover reviewing what a source asserts. It starts when a person hands over media, a recording or a table to bring into the domaiNN.
@@ -25,7 +23,6 @@ Covers one import request from the locators a person names to a reported set of 
 slug:: identify-source-locators
 step_type:: task
 next:: @import-each-source
-input:: @import-request
 output:: @source-locators
 tool:: @ai-agent
 executor:: agent
@@ -113,10 +110,6 @@ scope:: internal
 The AI agent that copies the sources, records their sidecars and routes each one to its format procedure.
 
 # NN Artifact
-
-## NN Artifact: Import Request
-slug:: import-request
-What the person asked to bring in, as they said it.
 
 ## NN Artifact: Source Locators
 slug:: source-locators

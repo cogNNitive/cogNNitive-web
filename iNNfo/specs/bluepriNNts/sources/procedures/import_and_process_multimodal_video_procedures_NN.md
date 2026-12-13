@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-10-0"
+  name: "procedures_V_0-11-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-3-0"
 title: "Multimodal Video Source Import & Processing Procedure"
@@ -16,8 +16,6 @@ title: "Multimodal Video Source Import & Processing Procedure"
 slug:: import-and-process-multimodal-video
 short_name:: Import and process video
 summary:: Ingest video sources, orchestrate audio extraction/ASR and keyframe slide OCR via external tooling, consolidate into multimodal Markdown under sources/nn/ with companion media linking, bind to domain model elements, and validate integrity.
-inputs_required:: @raw-video-recordings-directory
-outputs_expected:: @verified-target-domain-model
 
 Covers one batch of video recordings or screencasts from the import folder to a multimodal Markdown source cited in the domain model. It does not cover the external tooling that decodes, transcribes and reads the frames, and it does not cover model edits beyond the `sources::` citations. It starts when video files sit in the import folder without a transcript or a visual summary.
 
@@ -25,7 +23,7 @@ Covers one batch of video recordings or screencasts from the import folder to a 
 slug:: discover-raw-video-files
 step_type:: task
 next:: @verify-and-deduplicate-video-sources
-input:: @raw-video-recordings-directory
+input:: sources/import/
 output:: @unprocessed-video-list
 output_status:: verified
 tool:: @command-line-interface
@@ -164,10 +162,6 @@ Deterministic validation tool for iNNfo models.
 
 # NN Artifact
 
-## NN Artifact: Raw Video Recordings Directory
-slug:: raw-video-recordings-directory
-Input directory containing video files (.mp4, .mkv, .mov).
-
 ## NN Artifact: Unprocessed Video List
 slug:: unprocessed-video-list
 verify:: human
@@ -250,14 +244,14 @@ Human maintainer reviewing synthesized video summaries and approving model updat
 
 # NN matrices: work-artifacts matrix
 
-| Work \ Artifact | Raw Video Recordings Directory | Unprocessed Video List | Verified Video Ingestion Queue | Extracted Audio and Keyframe Images | Consolidated Transcript and Visual Text | Staged Multimodal Import Files | Normalized Markdown Sources | Updated Domain Model | Verified Target Domain Model |
+| Work \ Artifact | Unprocessed Video List | Verified Video Ingestion Queue | Extracted Audio and Keyframe Images | Consolidated Transcript and Visual Text | Staged Multimodal Import Files | Normalized Markdown Sources | Updated Domain Model | Verified Target Domain Model |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Import and Process Multimodal Video | Reviews | - | - | - | - | - | - | - | Creates |
-| Discover Raw Video Files | Reviews | Creates | - | - | - | - | - | - | - |
-| Verify and Deduplicate Video Sources | - | Reviews | Creates | - | - | - | - | - | - |
-| Extract Audio and Key Visual Slides | - | - | Reviews | Creates | - | - | - | - | - |
-| Transcribe Speech and OCR Slides | - | - | - | Reviews | Creates | - | - | - | - |
-| Stage Consolidated Multimodal Document | - | - | - | - | Reviews | Creates | - | - | - |
-| Normalize Multimodal Source with Media Link | - | - | - | - | - | Reviews | Creates | - | - |
-| Bind Video Source to Target Entity | - | - | - | - | - | - | Reviews | Modifies | - |
-| Validate Target Model | - | - | - | - | - | - | - | Validates | Creates |
+| Import and Process Multimodal Video | - | - | - | - | - | - | - | Creates |
+| Discover Raw Video Files | Creates | - | - | - | - | - | - | - |
+| Verify and Deduplicate Video Sources | Reviews | Creates | - | - | - | - | - | - |
+| Extract Audio and Key Visual Slides | - | Reviews | Creates | - | - | - | - | - |
+| Transcribe Speech and OCR Slides | - | - | Reviews | Creates | - | - | - | - |
+| Stage Consolidated Multimodal Document | - | - | - | Reviews | Creates | - | - | - |
+| Normalize Multimodal Source with Media Link | - | - | - | - | Reviews | Creates | - | - |
+| Bind Video Source to Target Entity | - | - | - | - | - | Reviews | Modifies | - |
+| Validate Target Model | - | - | - | - | - | - | Validates | Creates |

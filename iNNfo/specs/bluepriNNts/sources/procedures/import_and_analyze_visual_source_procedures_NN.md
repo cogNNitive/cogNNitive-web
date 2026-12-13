@@ -1,7 +1,7 @@
 ---
 level: 3
 parent_spec:
-  name: "procedures_V_0-10-0"
+  name: "procedures_V_0-11-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-3-0"
 title: "Visual Source Import & Semantic Analysis Procedure"
@@ -16,8 +16,6 @@ title: "Visual Source Import & Semantic Analysis Procedure"
 slug:: import-and-analyze-visual-sources
 short_name:: Import and analyze visuals
 summary:: Ingest visual assets (diagrams, architecture charts, UI mockups, whiteboards), extract structured semantic descriptions via external Vision LLM / OCR staged in sources/import/, cognitivize sidecar provenance in place, bind to target domain model elements, and validate integrity.
-inputs_required:: @raw-visual-sources-directory
-outputs_expected:: @verified-target-domain-model
 
 Covers one batch of diagrams, architecture charts, UI mockups or whiteboards from the import folder to a validated domain model that cites them. It does not cover catalog identity and dedupe, and it does not cover model edits beyond the `sources::` citations. It starts when visual files sit in the import folder with no semantic description.
 
@@ -25,7 +23,7 @@ Covers one batch of diagrams, architecture charts, UI mockups or whiteboards fro
 slug:: discover-raw-visual-files
 step_type:: task
 next:: @verify-and-deduplicate-visual-sources
-input:: @raw-visual-sources-directory
+input:: sources/import/
 output:: @unprocessed-visual-list
 output_status:: verified
 tool:: @command-line-interface
@@ -147,10 +145,6 @@ Deterministic validation tool for iNNfo models.
 
 # NN Artifact
 
-## NN Artifact: Raw Visual Sources Directory
-slug:: raw-visual-sources-directory
-Input folder with raw images (.png, .jpg, .svg).
-
 ## NN Artifact: Unprocessed Visual List
 slug:: unprocessed-visual-list
 verify:: human
@@ -226,13 +220,13 @@ Human maintainer reviewing extracted descriptions and approving domain model cha
 
 # NN matrices: work-artifacts matrix
 
-| Work \ Artifact | Raw Visual Sources Directory | Unprocessed Visual List | Verified Visual Ingestion Queue | Structured Visual Description | Staged Visual Import Files | Cognitivized Sources and Sidecars | Updated Domain Model | Verified Target Domain Model |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| Import and Analyze Visual Sources | Reviews | - | - | - | - | - | - | Creates |
-| Discover Raw Visual Files | Reviews | Creates | - | - | - | - | - | - |
-| Verify and Deduplicate Visual Sources | - | Reviews | Creates | - | - | - | - | - |
-| Extract Visual Semantics via Vision LLM | - | - | Reviews | Creates | - | - | - | - |
-| Stage Visual Markdown Description | - | - | - | Reviews | Creates | - | - | - |
-| Cognitivize Visual Source with Sidecar Provenance | - | - | - | - | Reviews | Creates | - | - |
-| Bind Visual Source to Target Entity | - | - | - | - | - | Reviews | Modifies | - |
-| Validate Target Model | - | - | - | - | - | - | Validates | Creates |
+| Work \ Artifact | Unprocessed Visual List | Verified Visual Ingestion Queue | Structured Visual Description | Staged Visual Import Files | Cognitivized Sources and Sidecars | Updated Domain Model | Verified Target Domain Model |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Import and Analyze Visual Sources | - | - | - | - | - | - | Creates |
+| Discover Raw Visual Files | Creates | - | - | - | - | - | - |
+| Verify and Deduplicate Visual Sources | Reviews | Creates | - | - | - | - | - |
+| Extract Visual Semantics via Vision LLM | - | Reviews | Creates | - | - | - | - |
+| Stage Visual Markdown Description | - | - | Reviews | Creates | - | - | - |
+| Cognitivize Visual Source with Sidecar Provenance | - | - | - | Reviews | Creates | - | - |
+| Bind Visual Source to Target Entity | - | - | - | - | Reviews | Modifies | - |
+| Validate Target Model | - | - | - | - | - | Validates | Creates |

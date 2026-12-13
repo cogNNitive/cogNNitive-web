@@ -2,7 +2,7 @@
 <!-- Fixture: a suite copies this document into a disposable domaiNN. It is not a shipped procedure and the procedure gate never scans a tests/ folder. -->
 level: 3
 parent_spec:
-  name: "procedures_V_0-10-0"
+  name: "procedures_V_0-11-0"
   url: "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/procedures/spec_NN.md"
 knowledge_version: "V_0-6-0"
 title: "Upgrade a Workspace or Import a Legacy Domain Procedure"
@@ -16,15 +16,13 @@ title: "Upgrade a Workspace or Import a Legacy Domain Procedure"
 slug:: upgrade-a-workspace-or-import-a-legacy-domain
 short_name:: Upgrade or import a domain
 summary:: Route by the preflight verdict.
-inputs_required:: @workspace-directory
-outputs_expected:: @validated-canonical-workspace
 Covers one domaiNN from a preflight verdict to either a validated upgrade or a new domain that imports the old one as a Source. It does not cover consent, backup and recovery, which the `nn-update` skill owns, and it never deletes domain content. It starts when preflight reports `upgrade-available` or `legacy-layout`.
 
 ### NN Work: Route by the Preflight Verdict
 slug:: route-by-the-preflight-verdict
 step_type:: decision
 next:: [@back-up-before-upgrade, @detect-legacy-layout]
-input:: @workspace-directory
+input:: domaiNN_NN.md
 tool:: @ai-agent
 executor:: agent
 decision:: Which verdict did preflight report? Answer upgrade-available for a current domaiNN whose adopted bluepriNNt versions are newer, or legacy-layout for a legacy domain or one that cannot be upgraded.
@@ -36,7 +34,7 @@ slug:: detect-legacy-layout
 step_type:: task
 next:: @import-legacy-domain-as-source
 condition:: outcome == legacy-layout
-input:: @workspace-directory
+input:: domaiNN_NN.md
 output:: @legacy-detection-report
 output_status:: verified
 tool:: @nn-mcp
@@ -70,7 +68,7 @@ slug:: back-up-before-upgrade
 step_type:: task
 next:: @analyze-upgrade-impact
 condition:: outcome == upgrade-available
-input:: @workspace-directory
+input:: domaiNN_NN.md
 output:: @verified-backup
 output_status:: verified
 tool:: @ai-agent
@@ -136,12 +134,6 @@ scope:: internal
 Deterministic validation and AST engine wrapping `@cognnitive/innfo-core` to verify model conformance and detect legacy layouts.
 
 # NN Artifact
-
-## NN Artifact: Workspace Directory
-slug:: workspace-directory
-type:: spec
-format:: directory
-Root directory of the domaiNN to upgrade or to detect as legacy.
 
 ## NN Artifact: Legacy Detection Report
 slug:: legacy-detection-report
