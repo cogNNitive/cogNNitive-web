@@ -40,10 +40,10 @@ agent-bootstrap:
         - name: nn-mcp
           repo: cogNNitive/cogNNitive-web
           path: iNNfo/packages/nn-mcp/bin/nn-mcp.bundle.js
-          version: "0.109.0"
-          ref: "nn-mcp-v0.109.0"
-          commit: "de69816b10dc59d59e158e2b330e377cfaba723b"
-          url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/de69816b10dc59d59e158e2b330e377cfaba723b/iNNfo/packages/nn-mcp/bin/nn-mcp.bundle.js
+          version: "0.110.0"
+          ref: "nn-mcp-v0.110.0"
+          commit: "81928fa41f8c1f61c4ecbf68aee14bbe5678ccdf"
+          url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/81928fa41f8c1f61c4ecbf68aee14bbe5678ccdf/iNNfo/packages/nn-mcp/bin/nn-mcp.bundle.js
     - name: nn-preflight
       repo: cogNNitive/cogNNitive-web
       path: skills/nn-preflight
