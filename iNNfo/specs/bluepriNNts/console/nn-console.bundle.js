@@ -5236,11 +5236,51 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     )
   }
 
+  function renderFieldParty(d, doc, opts) {
+    var party = d.party && typeof d.party === 'object' ? d.party : {}
+    if (Array.isArray(party.users) && party.users.length) {
+      var group = makeEl(doc, 'span', 'nn-change-party-group')
+      party.users.forEach(function (member) {
+        var u = member && typeof member === 'object' ? member : { username: String(member || '') }
+        var chip = makeEl(doc, 'span', 'nn-change-party')
+        if (u.username) chip.setAttribute('data-nn-user', String(u.username))
+        if (opts && typeof opts.renderAvatar === 'function') {
+          var memberAvatar = opts.renderAvatar(doc, u, 16)
+          if (memberAvatar) chip.appendChild(memberAvatar)
+        }
+        chip.appendChild(
+          makeEl(doc, 'span', 'nn-change-party-name', String(u.name || u.username || '')),
+        )
+        group.appendChild(chip)
+      })
+      return group
+    }
+    var raw = String(party.raw == null ? (d.value == null ? '' : d.value) : party.raw)
+    var user =
+      typeof (opts && opts.userOf) === 'function' ? opts.userOf(raw) : party.user || null
+    var wrap = makeEl(doc, 'span', 'nn-change-party')
+    if (user) {
+      wrap.setAttribute('data-nn-user', String(user.username || ''))
+      if (opts && typeof opts.renderAvatar === 'function') {
+        var avatar = opts.renderAvatar(doc, user, 16)
+        if (avatar) wrap.appendChild(avatar)
+      }
+      wrap.appendChild(
+        makeEl(doc, 'span', 'nn-change-party-name', String(user.name || user.username || raw)),
+      )
+    } else {
+      wrap.appendChild(makeEl(doc, 'span', 'nn-change-party-name', raw))
+    }
+    return wrap
+  }
+
   function FieldValue(data, opts) {
     var doc = resolveDoc(opts)
     var d = data && typeof data === 'object' ? data : {}
     var value = d.value
     var type = String(d.type || '').toLowerCase()
+
+    if (d.party) return renderFieldParty(d, doc, opts)
 
     // 1. Value-shape renderers, independent of the declared type.
     if (type === 'boolean' || typeof value === 'boolean') return renderFieldBoolean(d, doc)
@@ -6035,6 +6075,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
                 value: fr.value,
                 type: fr.type,
                 ref: fr.ref,
+                party: fr.party,
                 citations: fr.citations,
                 model: unitModel,
                 element: elSlug || data.id,
@@ -6048,6 +6089,8 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
                 isKnowledgeBound: opts && opts.isKnowledgeBound,
                 referenceIndex: opts && opts.referenceIndex,
                 onReference: opts && opts.onReference,
+                userOf: opts && opts.userOf,
+                renderAvatar: opts && opts.renderAvatar,
               },
             ),
           )
@@ -6271,6 +6314,10 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       if (value === undefined || value === null || value === '') return
       fields.push({ name: name, value: String(value) })
     }
+    function pushParty(label, raw) {
+      if (raw === undefined || raw === null || String(raw) === '') return
+      fields.push({ name: label, value: String(raw), party: { raw: String(raw) } })
+    }
 
     if (variant === 'draft') {
       if (op === 'accept_warnings') {
@@ -6304,8 +6351,11 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
       push('concept', e.concept)
       push('name', e.name)
     }
-    push('author', e.author)
+    pushParty('Proposed by', e.author)
     if (variant === 'applied') {
+      if (String(e.status || '').toLowerCase() === 'applied' && e.reviewer) {
+        pushParty('Approved by', e.reviewer)
+      }
       push('status', e.status)
       if (op === 'accept_warnings') {
         push('codes', Array.isArray(e.codes) ? '[' + e.codes.join(', ') + ']' : e.codes)
@@ -6498,6 +6548,8 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         lazy: true,
         onCite: opts.onCite,
         head: head,
+        userOf: opts.userOf,
+        renderAvatar: opts.renderAvatar,
       },
     )
     // Semantic hooks for the hosts: which change this sheet is and what state it
@@ -6573,6 +6625,8 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
                     opts.onCitation(citationSource(citeData))
                   }
                 : null,
+            userOf: opts.userOf,
+            renderAvatar: opts.renderAvatar,
           },
         ),
       )
@@ -6618,6 +6672,8 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
           applied: status === 'applied',
           entry: Object.assign({}, c, {
             author: c.author || (cs && cs.author),
+            reviewer: c.reviewer || (cs && cs.reviewer),
+            status: status,
             timestamp: (cs && cs.appliedAt) || c.timestamp,
             resolution: status === 'applied' ? undefined : c.resolution || (cs && cs.resolution),
           }),
@@ -6651,6 +6707,8 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
                     opts.onCitation(citationSource(citeData))
                   }
                 : null,
+            userOf: opts.userOf,
+            renderAvatar: opts.renderAvatar,
           },
         ),
       )
@@ -7262,6 +7320,28 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
           return f && f.name !== 'sources' && f.name !== 'source'
         })
       }
+      if (el && typeof (opts && opts.stewardsOf) === 'function') {
+        var stewardNames = opts.stewardsOf(el) || []
+        var stewardUsers = stewardNames
+          .map(function (name) {
+            return typeof (opts && opts.userOf) === 'function' ? opts.userOf(name) : null
+          })
+          .filter(Boolean)
+        if (stewardUsers.length) {
+          cardFields = cardFields.concat([
+            {
+              name: 'Steward',
+              value: stewardUsers
+                .map(function (u) {
+                  return String(u.name || u.username || '')
+                })
+                .join(', '),
+              type: 'party',
+              party: { users: stewardUsers },
+            },
+          ])
+        }
+      }
 
       var card = ElementCard(
         {
@@ -7285,6 +7365,8 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
           onRef: opts && opts.onRef,
           onCite: opts && opts.onCite,
           onKnowledge: opts && opts.onKnowledge,
+          userOf: opts && opts.userOf,
+          renderAvatar: opts && opts.renderAvatar,
           sheet: opts && opts.sheet,
         },
       )
@@ -7567,6 +7649,8 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
               collapsible: true,
               open: false,
               onCite: opts && typeof opts.onEvidence === 'function' ? opts.onEvidence : undefined,
+              userOf: opts && opts.userOf,
+              renderAvatar: opts && opts.renderAvatar,
             },
           ),
         )
@@ -8314,12 +8398,13 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
   // only detail surface.
   //
   // data: { sendLabel, draftsCount, menuItems: [{ key, label, help, disabled, icon }] }
-  // opts: { doc, onSelect(key) }
+  // opts: { doc, onSelect(key), onOpenModal() }
   function TopBarActions(data, opts) {
     opts = opts || {}
     var doc = resolveDoc(opts)
     if (!doc) throw new TypeError('nnUI.TopBarActions: doc is required')
     var onSelect = typeof opts.onSelect === 'function' ? opts.onSelect : null
+    var onOpenModal = typeof opts.onOpenModal === 'function' ? opts.onOpenModal : null
     var d = data || {}
     var draftsCount = typeof d.draftsCount === 'number' ? d.draftsCount : 0
     var sendLabel =
@@ -8354,7 +8439,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
             class="nn-navbar-action-btn nn-btn-send"
             data-nn="export-menu"
             data-pending=${String(draftsCount)}
-            aria-haspopup="menu"
+            aria-haspopup=${onOpenModal ? 'dialog' : 'menu'}
             aria-expanded="false"
             title="Everything you can hand back, in one place"
           >
@@ -8365,7 +8450,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
         </div>
       `
       renderFn(vnode, container)
-      appendActionsMenu(doc, container, menuItems, onSelect, opts)
+      appendActionsMenu(doc, container, menuItems, onSelect, onOpenModal ? Object.assign({}, opts, { modal: true }) : opts)
       return container
     }
 
@@ -8378,7 +8463,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     trigger.setAttribute('type', 'button')
     trigger.setAttribute('data-nn', 'export-menu')
     trigger.setAttribute('data-pending', String(draftsCount))
-    trigger.setAttribute('aria-haspopup', 'menu')
+    trigger.setAttribute('aria-haspopup', onOpenModal ? 'dialog' : 'menu')
     trigger.setAttribute('aria-expanded', 'false')
     trigger.setAttribute('title', 'Everything you can hand back, in one place')
     trigger.innerHTML = '<span class="nn-btn-icon">' + sendSvg + '</span>'
@@ -8390,7 +8475,7 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     trigger.appendChild(caret)
     inline.appendChild(trigger)
 
-    appendActionsMenu(doc, wrap, menuItems, onSelect, opts)
+    appendActionsMenu(doc, wrap, menuItems, onSelect, onOpenModal ? Object.assign({}, opts, { modal: true }) : opts)
     return wrap
   }
 
@@ -8409,8 +8494,12 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
    */
   function appendActionsMenu(doc, group, menuItems, onSelect, opts) {
     var trigger = group.querySelector('[data-nn="export-menu"]')
-    var menu = makeEl(doc, 'div', 'nn-navbar-actions-menu')
-    menu.setAttribute('role', 'menu')
+    // In modal mode the same list of ways back is a <dialog> shown modally instead of a
+    // dropdown hanging off the control: one surface, the same items, no hover menu.
+    var modal = Boolean(opts && opts.modal)
+    var menu = makeEl(doc, modal ? 'dialog' : 'div', 'nn-navbar-actions-menu')
+    menu.setAttribute('role', modal ? 'dialog' : 'menu')
+    if (modal) menu.setAttribute('aria-modal', 'true')
     menu.setAttribute('data-nn', 'navbar-actions-menu')
     menu.setAttribute('data-open', 'false')
 
@@ -8418,8 +8507,41 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
     if (beforeItems && beforeItems.nodeType) menu.appendChild(beforeItems)
 
     function setOpen(open) {
+      if (modal) {
+        if (open) {
+          if (typeof menu.showModal === 'function') {
+            if (!menu.open) {
+              try {
+                menu.showModal()
+              } catch (e) {
+                menu.setAttribute('open', 'open')
+              }
+            }
+          } else menu.setAttribute('open', 'open')
+        } else if (menu.open) {
+          if (typeof menu.close === 'function') {
+            try {
+              menu.close()
+            } catch (e) {
+              menu.removeAttribute('open')
+            }
+          } else menu.removeAttribute('open')
+        } else menu.removeAttribute('open')
+      }
       menu.setAttribute('data-open', open ? 'true' : 'false')
       if (trigger) trigger.setAttribute('aria-expanded', open ? 'true' : 'false')
+    }
+    if (modal) {
+      menu.addEventListener('cancel', function (e) {
+        if (e && e.preventDefault) e.preventDefault()
+        setOpen(false)
+      })
+      menu.addEventListener('close', function () {
+        setOpen(false)
+      })
+      menu.addEventListener('click', function (e) {
+        if (e && e.target === menu) setOpen(false)
+      })
     }
 
     menuItems.forEach(function (entry) {
@@ -11068,6 +11190,9 @@ if (typeof globalThis !== "undefined") globalThis.nnAddress = nnAddress;
               : undefined,
           onEvidence:
             typeof options.onEvidence === 'function' ? options.onEvidence : undefined,
+          userOf: options.userOf,
+          renderAvatar: options.renderAvatar,
+          stewardsOf: options.stewardsOf,
           onSave: function (res) {
             if (res.isComment || target.commentOnly) {
               // Defence in depth: the kit already blocks an empty comment.
@@ -16166,12 +16291,660 @@ if (typeof window !== 'undefined') {
   // mode), so a person asked for their name once is not asked again before the page closes.
   var memoryReviewerName = ''
 
+  // The domaiNN users (#1637): who may be offered as the reviewer, and the identity key.
+  // Both are set once per boot by installConsoleIdentity; a console without a domaiNN id
+  // keeps the bare key it always had.
+  var consoleUsers = []
+  var consoleElements = []
+  var consoleMeta = null
+  var consoleSchema = null
+  var identityScope = ''
+  // Placeholders the changeset gate and the runner use: they name nobody, so a User with
+  // one of these slugs is never offered or matched.
+  var RESERVED_USERNAMES = ['reviewer', 'agent', 'engine', 'unknown']
+
+  function reviewerStorageKey() {
+    return identityScope ? REVIEWER_STORAGE_KEY + ':' + identityScope : REVIEWER_STORAGE_KEY
+  }
+
+  /** The User elements of the payload, minus reserved and slug-less ones. */
+  function usersOf(elements) {
+    var out = []
+    ;(Array.isArray(elements) ? elements : []).forEach(function (el) {
+      if (!el || el.concept !== 'User') return
+      if (el.blueprint && String(el.blueprint).toLowerCase() !== 'users') return
+      var username = String(el.slug || el.id || '').trim()
+      if (!username || RESERVED_USERNAMES.indexOf(username.toLowerCase()) !== -1) return
+      var fields = isObject(el.fields) ? el.fields : {}
+      var steward = fields.steward_of
+      out.push({
+        username: username,
+        name: String(el.name || username),
+        role: String(fields.role || 'member'),
+        avatar: el.avatarData && el.avatarData.data ? el.avatarData : null,
+        stewardOf: (Array.isArray(steward) ? steward : steward ? [steward] : [])
+          .map(function (v) {
+            return String(v).trim()
+          })
+          .filter(Boolean),
+      })
+    })
+    return out
+  }
+
+  /**
+   * The user a reviewer, author or actor string names, or null. Display-only: exact and
+   * case-insensitive on the username, a prefixed reviewer (chat:lucas) by its name part.
+   */
+  function userNamed(value) {
+    var text = String(value == null ? '' : value).trim()
+    var colon = text.indexOf(':')
+    if (colon > 0) text = text.slice(colon + 1).trim()
+    var key = text.toLowerCase()
+    if (!key || RESERVED_USERNAMES.indexOf(key) !== -1) return null
+    for (var i = 0; i < consoleUsers.length; i++) {
+      if (consoleUsers[i].username.toLowerCase() === key) return consoleUsers[i]
+    }
+    return null
+  }
+
+  /** Up to two initials for an avatar fallback (#1637). */
+  function initialsOf(name, username) {
+    var parts = String(name == null ? '' : name)
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+    if (!parts.length) parts = [String(username || '')]
+    return (
+      parts
+        .slice(0, 2)
+        .map(function (part) {
+          return part.charAt(0).toUpperCase()
+        })
+        .join('') || '?'
+    )
+  }
+
+  /**
+   * The user's picture (#1637): the embedded image when the exporter carried one,
+   * otherwise the initials on a colour derived from the username, so the same user
+   * looks the same across boots.
+   */
+  function renderAvatar(doc, user, size) {
+    var u = isObject(user) ? user : {}
+    var px = Math.max(1, Number(size) || 24)
+    var label = String(u.name || u.username || '').trim()
+    var username = String(u.username || '').trim()
+    var node
+    if (u.avatar && u.avatar.data) {
+      node = doc.createElement('img')
+      node.className = 'nn-avatar'
+      node.setAttribute(
+        'src',
+        'data:' + String(u.avatar.mime || 'image/png') + ';base64,' + u.avatar.data,
+      )
+      node.setAttribute('alt', label || username)
+      node.style.width = px + 'px'
+      node.style.height = px + 'px'
+      return node
+    }
+    node = doc.createElement('span')
+    node.className = 'nn-avatar'
+    node.textContent = initialsOf(label, username)
+    var hue = parseInt(shortHash(username || label), 16) % 360
+    node.style.backgroundColor = 'hsl(' + hue + ', 62%, 72%)'
+    node.style.width = px + 'px'
+    node.style.height = px + 'px'
+    node.style.fontSize = Math.max(9, Math.round(px * 0.42)) + 'px'
+    return node
+  }
+
+  // ---- Stewardship (#1637) -------------------------------------------------
+  // A unit's stewards are the users whose `steward_of` lists its nearest node on its
+  // containment chain: the element, its ancestor elements, its document / model, then
+  // the document's bluepriNNt. References and matrices never carry stewardship.
+
+  function elementSlugOf(el) {
+    if (!el) return ''
+    if (typeof el.slug === 'string' && el.slug.trim()) return el.slug.trim()
+    var id = String(el.id == null ? '' : el.id).trim()
+    if (!id) return ''
+    var at = id.indexOf('@')
+    if (at !== -1) id = id.slice(at + 1)
+    var amp = id.indexOf('&')
+    if (amp !== -1) id = id.slice(0, amp)
+    return id.trim()
+  }
+
+  function elementModelIdOf(el) {
+    if (!el) return ''
+    if (typeof el.modelId === 'string' && el.modelId.trim()) return el.modelId.trim()
+    var id = String(el.id == null ? '' : el.id)
+    var at = id.indexOf('@')
+    if (at > 0) return id.slice(0, at).trim()
+    return typeof el.model === 'string' ? el.model.trim() : ''
+  }
+
+  function elementAddressOf(el) {
+    var slug = elementSlugOf(el).toLowerCase()
+    if (!slug) return ''
+    var model = elementModelIdOf(el).toLowerCase()
+    return model ? model + '@' + slug : slug
+  }
+
+  function normalizeBlueprintName(value) {
+    return String(value == null ? '' : value)
+      .trim()
+      .toLowerCase()
+      .replace(/-blueprint$/, '')
+  }
+
+  function normalizeStewardValue(value) {
+    var v = String(value == null ? '' : value).trim()
+    if (!v) return ''
+    if (/^blueprint:/i.test(v)) return 'blueprint:' + normalizeBlueprintName(v.slice(10))
+    v = v
+      .replace(/^\[\[|\]\]$/g, '')
+      .replace(/^@/, '')
+      .trim()
+    return v.toLowerCase()
+  }
+
+  function stewardValuesOf(user) {
+    if (!user) return []
+    var raw = user.stewardOf
+    if (raw === undefined) raw = user.steward_of
+    if (raw === undefined && user.fields) raw = user.fields.steward_of
+    if (Array.isArray(raw)) return raw.map(String)
+    if (typeof raw === 'string' && raw.trim()) return [raw]
+    return []
+  }
+
+  function usernameOfUser(user) {
+    if (typeof user === 'string') return user.trim()
+    if (!user) return ''
+    var name =
+      user.username || user.slug || (user.fields && user.fields.slug) || user.id || ''
+    return String(name).trim()
+  }
+
+  function usersAtStewardAddress(users, candidate) {
+    var list = Array.isArray(users) ? users : consoleUsers
+    var wanted = normalizeStewardValue(candidate)
+    if (!wanted) return []
+    var out = []
+    list.forEach(function (user) {
+      var hit = stewardValuesOf(user).some(function (value) {
+        return normalizeStewardValue(value) === wanted
+      })
+      if (!hit) return
+      var name = usernameOfUser(user)
+      if (name && out.indexOf(name) === -1) out.push(name)
+    })
+    return out
+  }
+
+  function payloadElementsOf(payload) {
+    if (Array.isArray(payload)) return payload
+    if (payload && Array.isArray(payload.elements)) return payload.elements
+    if (payload && payload.model && Array.isArray(payload.model.elements))
+      return payload.model.elements
+    return consoleElements
+  }
+
+  function payloadMetaOf(payload) {
+    if (payload && isObject(payload.meta)) return payload.meta
+    if (payload && payload.model && isObject(payload.model.meta)) return payload.model.meta
+    return consoleMeta
+  }
+
+  function payloadSchemaOf(payload) {
+    if (payload && isObject(payload.schema)) return payload.schema
+    if (payload && payload.model && isObject(payload.model.schema)) return payload.model.schema
+    return consoleSchema
+  }
+
+  function modelRecordIn(meta, modelId) {
+    var models = Array.isArray(meta && meta.models) ? meta.models : []
+    var want = String(modelId || '').trim().toLowerCase()
+    if (!want) return null
+    for (var i = 0; i < models.length; i++) {
+      var m = models[i]
+      if (m && String(m.id || '').trim().toLowerCase() === want) return m
+    }
+    return null
+  }
+
+  function modelAddressChainOf(modelId) {
+    var id = String(modelId || '').trim().toLowerCase()
+    if (!id) return []
+    var out = [id]
+    var rest = id
+    while (rest.lastIndexOf('/') > 0) {
+      rest = rest.slice(0, rest.lastIndexOf('/'))
+      out.push(rest)
+    }
+    return out
+  }
+
+  function blueprintForModelId(modelId, meta, elements) {
+    var rec = modelRecordIn(meta, modelId)
+    if (rec) {
+      var raw = rec.blueprint || rec.family
+      if (raw) return normalizeBlueprintName(raw)
+    }
+    var want = String(modelId || '').trim().toLowerCase()
+    var list = Array.isArray(elements) ? elements : []
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i]
+      if (!el || elementModelIdOf(el).toLowerCase() !== want) continue
+      if (el.blueprint) return normalizeBlueprintName(el.blueprint)
+    }
+    return ''
+  }
+
+  function blueprintForConcept(conceptName, schema) {
+    var concepts = Array.isArray(schema && schema.concepts) ? schema.concepts : []
+    var want = String(conceptName || '').trim().toLowerCase()
+    if (!want) return ''
+    for (var i = 0; i < concepts.length; i++) {
+      var c = concepts[i]
+      if (!c || String(c.name || '').toLowerCase() !== want) continue
+      var raw = c.blueprint || (c.declaredBy && c.declaredBy.family) || c.family
+      if (raw) return normalizeBlueprintName(raw)
+    }
+    return ''
+  }
+
+  function distributedBlueprintFor(modelId, meta, schema, elements) {
+    var address = String(modelId || '').trim().toLowerCase()
+    var concepts = Array.isArray(schema && schema.concepts) ? schema.concepts : []
+    var found = []
+    concepts.forEach(function (concept) {
+      if (!concept) return
+      var storage = concept.storage
+      var distributed = false
+      if (storage) {
+        if (typeof storage === 'string') distributed = /distribut/i.test(storage)
+        else
+          distributed =
+            storage.mode === 'distributed' ||
+            storage.kind === 'distributed' ||
+            storage.storage === 'distributed'
+      }
+      if (!distributed) return
+      var bp = normalizeBlueprintName(
+        concept.blueprint || (concept.declaredBy && concept.declaredBy.family) || concept.family,
+      )
+      if (!bp) return
+      found.push({ blueprint: bp, concept: concept })
+    })
+    if (found.length === 1) return found[0].blueprint
+    if (found.length > 1) {
+      for (var i = 0; i < found.length; i++) {
+        var entry = found[i]
+        var conceptSlug = String(entry.concept.name || '')
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '')
+        var placement =
+          entry.concept.storage && typeof entry.concept.storage === 'object'
+            ? String(entry.concept.storage.placement || '')
+            : ''
+        var folder = placement.replace(/^\/+/, '').split(/[/{]/)[0].toLowerCase()
+        if (
+          (conceptSlug && address.indexOf(conceptSlug) !== -1) ||
+          (entry.blueprint && address.indexOf(entry.blueprint) !== -1) ||
+          (folder && address.indexOf(folder) !== -1)
+        )
+          return entry.blueprint
+      }
+    }
+    var models = Array.isArray(meta && meta.models) ? meta.models : []
+    var instances = []
+    models.forEach(function (m) {
+      if (!m) return
+      var storage = m.storage
+      var isInstance =
+        storage &&
+        typeof storage === 'object' &&
+        (storage.kind === 'instance' || storage.slug || storage.mode === 'distributed')
+      if (!isInstance) return
+      var bp = normalizeBlueprintName(m.blueprint || m.family)
+      if (bp) instances.push({ blueprint: bp, model: m })
+    })
+    if (instances.length) {
+      var parentPrefix =
+        address.lastIndexOf('/') > 0 ? address.slice(0, address.lastIndexOf('/')) : ''
+      for (var j = 0; j < instances.length; j++) {
+        var inst = instances[j]
+        var id = String(inst.model.id || '').toLowerCase()
+        if (id === address) return inst.blueprint
+        if (
+          parentPrefix &&
+          (id.indexOf(parentPrefix + '/') === 0 ||
+            (inst.model.storage && String(inst.model.storage.container || '').toLowerCase() === parentPrefix))
+        )
+          return inst.blueprint
+      }
+      var uniq = []
+      instances.forEach(function (x) {
+        if (uniq.indexOf(x.blueprint) === -1) uniq.push(x.blueprint)
+      })
+      if (uniq.length === 1) return uniq[0]
+    }
+    var list = Array.isArray(elements) ? elements : []
+    for (var k = 0; k < list.length; k++) {
+      var el = list[k]
+      if (!el || elementModelIdOf(el).toLowerCase() !== address) continue
+      if (el.blueprint) return normalizeBlueprintName(el.blueprint)
+      if (el.concept) {
+        var byConcept = blueprintForConcept(el.concept, schema)
+        if (byConcept) return byConcept
+      }
+    }
+    return ''
+  }
+
+  function modelStewardsFor(modelId, users, meta, schema, elements) {
+    var chain = modelAddressChainOf(modelId)
+    for (var i = 0; i < chain.length; i++) {
+      var hit = usersAtStewardAddress(users, chain[i])
+      if (hit.length) return hit
+    }
+    var bp = blueprintForModelId(modelId, meta, elements)
+    if (!bp) bp = distributedBlueprintFor(modelId, meta, schema, elements)
+    if (bp) {
+      var bpHit = usersAtStewardAddress(users, 'blueprint:' + bp)
+      if (bpHit.length) return bpHit
+    }
+    return []
+  }
+
+  function parentRefsOf(el) {
+    var refs = []
+    function push(value) {
+      if (typeof value === 'string' && value.trim()) refs.push(value.trim())
+    }
+    if (!el) return refs
+    push(el.parentSlug)
+    push(el.parentId)
+    if (typeof el.parent === 'string') push(el.parent)
+    var fields = isObject(el.fields) ? el.fields : {}
+    push(fields.parent)
+    var rels = Array.isArray(el.relations) ? el.relations : []
+    rels.forEach(function (r) {
+      if (r && String(r.field || '').toLowerCase() === 'parent') push(r.target || r.targetLabel)
+    })
+    return refs
+  }
+
+  function resolveElementRef(ref, owner, elements) {
+    var raw = String(ref || '').trim()
+    if (!raw) return null
+    var cleaned = cleanRefValue(raw)
+    var rawLower = raw.replace(/^\[\[|\]\]$/g, '').replace(/^@/, '').toLowerCase()
+    var cleanLower = cleaned.toLowerCase()
+    var ownerModel = elementModelIdOf(owner).toLowerCase()
+    var list = Array.isArray(elements) ? elements : []
+    var i
+    for (i = 0; i < list.length; i++) {
+      var e = list[i]
+      if (!e) continue
+      var addr = elementAddressOf(e)
+      if (addr && (addr === rawLower || addr === ownerModel + '@' + cleanLower)) return e
+      if (String(e.id || '').toLowerCase() === rawLower) return e
+    }
+    for (i = 0; i < list.length; i++) {
+      var same = list[i]
+      if (!same) continue
+      if (ownerModel && elementModelIdOf(same).toLowerCase() !== ownerModel) continue
+      var slug = elementSlugOf(same).toLowerCase()
+      if (slug && (slug === cleanLower || slug === rawLower)) return same
+      if (String(same.name || '').toLowerCase() === cleaned.toLowerCase()) return same
+    }
+    return null
+  }
+
+  function normalizeParentRefToAddress(ref, el) {
+    var raw = String(ref || '').trim()
+    if (!raw) return ''
+    var at = raw.indexOf('@')
+    if (at > 0) {
+      return (
+        raw.slice(0, at).trim().toLowerCase() +
+        '@' +
+        raw
+          .slice(at + 1)
+          .split('&')[0]
+          .trim()
+          .toLowerCase()
+      )
+    }
+    var cleaned = cleanRefValue(raw)
+    if (!cleaned) return ''
+    var model = elementModelIdOf(el).toLowerCase()
+    return model ? model + '@' + cleaned.toLowerCase() : cleaned.toLowerCase()
+  }
+
+  function ancestorAddressesOf(el, elements) {
+    var out = []
+    var seen = {}
+    var own = elementAddressOf(el)
+    if (own) seen[own] = true
+    function add(address) {
+      var key = normalizeStewardValue(address)
+      if (!key || seen[key]) return
+      seen[key] = true
+      out.push(key)
+    }
+    var explicit = Array.isArray(el && el.parentChain)
+      ? el.parentChain
+      : Array.isArray(el && el.ancestors)
+        ? el.ancestors
+        : null
+    if (explicit) {
+      explicit.forEach(function (ref) {
+        var resolved = resolveElementRef(ref, el, elements)
+        add(resolved ? elementAddressOf(resolved) : normalizeParentRefToAddress(ref, el))
+      })
+      return out
+    }
+    var current = el
+    var guard = 0
+    while (current && guard++ < 64) {
+      var refs = parentRefsOf(current)
+      if (!refs.length) break
+      var parent = resolveElementRef(refs[0], current, elements)
+      if (parent) {
+        var address = elementAddressOf(parent)
+        if (!address || seen[address]) break
+        add(address)
+        current = parent
+      } else {
+        add(normalizeParentRefToAddress(refs[0], current))
+        break
+      }
+    }
+    return out
+  }
+
+  function elementBlueprintName(el, meta, elements, schema) {
+    if (el && el.blueprint) return normalizeBlueprintName(el.blueprint)
+    var modelId = elementModelIdOf(el)
+    var byModel = blueprintForModelId(modelId, meta, elements)
+    if (byModel) return byModel
+    if (el && el.concept) {
+      var byConcept = blueprintForConcept(el.concept, schema)
+      if (byConcept) return byConcept
+    }
+    return distributedBlueprintFor(modelId, meta, schema, elements)
+  }
+
+  function stewardsOf(el, users, elements) {
+    if (!el) return []
+    var list = Array.isArray(users) ? users : consoleUsers
+    var all = Array.isArray(elements) ? elements : consoleElements
+    var meta = consoleMeta
+    var schema = consoleSchema
+    var candidates = []
+    var seen = {}
+    function add(address) {
+      var key = normalizeStewardValue(address)
+      if (!key || seen[key]) return
+      seen[key] = true
+      candidates.push(address)
+    }
+    add(elementAddressOf(el))
+    ancestorAddressesOf(el, all).forEach(add)
+    modelAddressChainOf(elementModelIdOf(el)).forEach(add)
+    var bp = elementBlueprintName(el, meta, all, schema)
+    if (bp) add('blueprint:' + bp)
+    for (var i = 0; i < candidates.length; i++) {
+      var hit = usersAtStewardAddress(list, candidates[i])
+      if (hit.length) return hit
+    }
+    return []
+  }
+
+  function findElementByTarget(elements, modelPart, unit) {
+    var mdl = String(modelPart || '').trim().toLowerCase()
+    var u = String(unit || '').trim().replace(/^@/, '').toLowerCase()
+    if (!u) return null
+    var list = Array.isArray(elements) ? elements : []
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i]
+      if (!el) continue
+      var elModel = elementModelIdOf(el).toLowerCase()
+      if (mdl && elModel && elModel !== mdl) continue
+      var slug = elementSlugOf(el).toLowerCase()
+      var id = String(el.id || '').toLowerCase()
+      if (slug && slug === u) return el
+      if (id && (id === u || id === mdl + '@' + u)) return el
+      if (String(el.name || '').toLowerCase() === u) return el
+    }
+    return null
+  }
+
+  /**
+   * Stewards of the deepest existing node a change target addresses (#1637). A change
+   * that creates an element or a model names a node the payload does not hold yet: its
+   * parent element, then the model, then the model's or distributed concept's blueprint
+   * still answer.
+   */
+  function stewardsOfAddress(address, users, payload) {
+    var raw = String(address == null ? '' : address).trim()
+    if (!raw) return []
+    var list = Array.isArray(users) ? users : consoleUsers
+    if (/^blueprint:/i.test(raw)) return usersAtStewardAddress(list, raw)
+    var elements = payloadElementsOf(payload)
+    var meta = payloadMetaOf(payload)
+    var schema = payloadSchemaOf(payload)
+    var at = raw.indexOf('@')
+    if (at > 0) {
+      var modelPart = raw.slice(0, at).trim()
+      var unitRaw = raw.slice(at + 1).trim()
+      var unit = unitRaw.split('&')[0].trim()
+      var existing = findElementByTarget(elements, modelPart, unit)
+      if (!existing && unitRaw !== unit) existing = findElementByTarget(elements, modelPart, unitRaw)
+      if (existing) return stewardsOfForContext(existing, list, elements, meta, schema)
+      var parentPath = unit
+      while (parentPath.indexOf('/') !== -1) {
+        parentPath = parentPath.slice(0, parentPath.lastIndexOf('/'))
+        var parent =
+          findElementByTarget(elements, modelPart, parentPath) ||
+          findElementByTarget(
+            elements,
+            modelPart,
+            parentPath.slice(parentPath.lastIndexOf('/') + 1),
+          )
+        if (parent) return stewardsOfForContext(parent, list, elements, meta, schema)
+      }
+      return modelStewardsFor(modelPart, list, meta, schema, elements)
+    }
+    return modelStewardsFor(raw, list, meta, schema, elements)
+  }
+
+  function stewardsOfForContext(el, list, elements, meta, schema) {
+    if (!el) return []
+    var candidates = []
+    var seen = {}
+    function add(address) {
+      var key = normalizeStewardValue(address)
+      if (!key || seen[key]) return
+      seen[key] = true
+      candidates.push(address)
+    }
+    add(elementAddressOf(el))
+    ancestorAddressesOf(el, elements).forEach(add)
+    modelAddressChainOf(elementModelIdOf(el)).forEach(add)
+    var bp = elementBlueprintName(el, meta, elements, schema)
+    if (bp) add('blueprint:' + bp)
+    for (var i = 0; i < candidates.length; i++) {
+      var hit = usersAtStewardAddress(list, candidates[i])
+      if (hit.length) return hit
+    }
+    return []
+  }
+
+  function hashParam(doc, name) {
+    var hash = String((doc && doc.location && doc.location.hash) || '').replace(/^#/, '')
+    var parts = hash.split('&')
+    if (parts[0] && parts[0].indexOf('=') === -1) parts.shift()
+    try {
+      return new URLSearchParams(parts.join('&')).get(name)
+    } catch {
+      return null
+    }
+  }
+
+  /**
+   * Once per boot: who the users are, which domaiNN the identity belongs to (a scoped
+   * console shares its domaiNN's), the #user= deep link, and the datalist every reviewer
+   * input points at. The deep link is read here only: tab navigation rebuilds the hash.
+   */
+  function installConsoleIdentity(doc, meta, elements, schema) {
+    consoleUsers = usersOf(elements)
+    consoleElements = Array.isArray(elements) ? elements : []
+    consoleMeta = isObject(meta) ? meta : null
+    if (schema !== undefined) consoleSchema = isObject(schema) ? schema : null
+    var domainId = String((meta && meta.domainId) || '').trim()
+    identityScope = domainId ? domainId.split('::')[0] : ''
+    memoryReviewerName = ''
+    var linked = hashParam(doc, 'user')
+    if (linked && linked.trim()) setReviewerName(linked.trim())
+    if (!doc || !doc.body) return
+    var list = doc.getElementById('nn-users-list')
+    if (!consoleUsers.length) {
+      if (list) list.remove()
+      return
+    }
+    if (!list) {
+      list = doc.createElement('datalist')
+      list.id = 'nn-users-list'
+      doc.body.appendChild(list)
+    }
+    list.innerHTML = ''
+    consoleUsers.forEach(function (u) {
+      var opt = doc.createElement('option')
+      opt.setAttribute('value', u.username)
+      opt.textContent = u.name
+      list.appendChild(opt)
+    })
+  }
+
+  /** Points a reviewer input at the users list when the domaiNN declares users. */
+  function offerUsers(input) {
+    if (input && consoleUsers.length) input.setAttribute('list', 'nn-users-list')
+    return input
+  }
+
   function getReviewerName() {
     var store = null
     try {
       store = safeLocalStorage()
       if (store) {
-        var stored = store.getItem(REVIEWER_STORAGE_KEY)
+        var stored = store.getItem(reviewerStorageKey())
         if (stored && typeof stored === 'string' && stored.trim()) {
           var trimmed = stored.trim()
           return trimmed.toLowerCase() === DEFAULT_REVIEWER_NAME ? DEFAULT_REVIEWER_NAME : trimmed
@@ -16190,7 +16963,7 @@ if (typeof window !== 'undefined') {
     try {
       var store = safeLocalStorage()
       if (store) {
-        store.setItem(REVIEWER_STORAGE_KEY, val)
+        store.setItem(reviewerStorageKey(), val)
         return val
       }
     } catch {
@@ -16232,7 +17005,7 @@ if (typeof window !== 'undefined') {
         '<button class="nn-export-btn" data-nn="reviewer-cancel" type="button">Cancel</button>' +
         '<button class="nn-export-btn nn-export-primary" data-nn="reviewer-confirm" type="button">Send</button>' +
         '</footer>'
-      var input = dialog.querySelector('[data-nn="reviewer-name"]')
+      var input = offerUsers(dialog.querySelector('[data-nn="reviewer-name"]'))
       var error = dialog.querySelector('[data-nn="reviewer-error"]')
       var settled = false
       function finish(result) {
@@ -16891,6 +17664,39 @@ if (typeof window !== 'undefined') {
       var mEl = elHaystack.indexOf(opVal) !== -1
       return isNeg ? !mEl : mEl
     }
+    if (key === 'author') {
+      if (String(el.concept || '').toLowerCase() !== 'change') return isNeg
+      var authorRaw = getElementFieldValue(el, 'author')
+      var authorText = normalizedPartyValue(authorRaw)
+      var wantedAuthors = opVal
+        .split('|')
+        .map(function (s) {
+          return s.trim().toLowerCase()
+        })
+        .filter(Boolean)
+      var mAuthor = wantedAuthors.indexOf(authorText) !== -1
+      return isNeg ? !mAuthor : mAuthor
+    }
+    if (key === 'pending') {
+      var wantedPendings = opVal
+        .split('|')
+        .map(function (s) {
+          return normalizedPartyValue(s)
+        })
+        .filter(Boolean)
+      var mPending = wantedPendings.some(function (name) {
+        return isPendingChangeFor(el, name) || isPendingRunFor(el, name)
+      })
+      return isNeg ? !mPending : mPending
+    }
+    if (key === 'steward') {
+      var stewardNames = stewardsOf(el, consoleUsers, consoleElements)
+      var wantedSteward = opVal.trim().toLowerCase()
+      var mSteward = stewardNames.some(function (name) {
+        return String(name).toLowerCase() === wantedSteward
+      })
+      return isNeg ? !mSteward : mSteward
+    }
     if (key === 'is') {
       var isMatch = false
       if (opVal === 'draft') isMatch = !!draftsById[el.id]
@@ -17018,6 +17824,163 @@ if (typeof window !== 'undefined') {
         })
       })
     })
+  }
+
+  // ---- "My content" filter clause (#1637) ------------------------------
+  // The toggle adds one OR clause to the query: units the chosen user stewards
+  // plus Change elements they authored (and, once exported, their pending
+  // work). It is ordinary query text, so the active-pills row shows it and the
+  // filter runs through the same evaluator.
+  var MY_CONTENT_OPERATOR_KEYS = ['steward', 'author', 'pending']
+
+  function myContentOperatorKey(atom) {
+    if (!atom || atom.type !== 'operator') return ''
+    return String(atom.key || '').replace(/^[!-]/, '').toLowerCase()
+  }
+
+  function isMyContentAtom(atom, username) {
+    if (!atom || atom.type !== 'operator') return false
+    var key = myContentOperatorKey(atom)
+    if (MY_CONTENT_OPERATOR_KEYS.indexOf(key) === -1) return false
+    var val = String(atom.val || '').trim().toLowerCase()
+    if (!val) return false
+    if (username && val !== String(username).trim().toLowerCase()) return false
+    return true
+  }
+
+  function isMyContentGroup(group, username) {
+    if (!Array.isArray(group) || !group.length) return false
+    var values = {}
+    for (var i = 0; i < group.length; i++) {
+      if (!isMyContentAtom(group[i], username)) return false
+      values[String(group[i].val || '').trim().toLowerCase()] = true
+    }
+    return Object.keys(values).length === 1
+  }
+
+  function myContentClauseFor(username) {
+    var u = String(username || '').trim().toLowerCase()
+    if (!u) return ''
+    return '(steward:' + u + ' OR author:' + u + ' OR pending:' + u + ')'
+  }
+
+  function normalizedPartyValue(raw) {
+    var text = String(raw == null ? '' : raw).trim()
+    var colon = text.indexOf(':')
+    if (colon > 0) text = text.slice(colon + 1).trim()
+    return text.toLowerCase()
+  }
+
+  function isPendingChangeFor(el, username) {
+    if (!el) return false
+    if (String(el.concept || '').toLowerCase() !== 'change') return false
+    var statusRaw = getElementFieldValue(el, 'status')
+    if (statusRaw == null && el.status != null) statusRaw = el.status
+    var status = String(statusRaw || 'proposed')
+      .trim()
+      .toLowerCase()
+    if (status !== 'proposed') return false
+    var target = getElementFieldValue(el, 'target')
+    if (target == null || target === '') return false
+    var stewards = stewardsOfAddress(String(target), consoleUsers, {
+      elements: consoleElements,
+      meta: consoleMeta,
+      schema: consoleSchema,
+    })
+    // add_model targets a document that does not exist yet: only the change names its bluepriNNt.
+    var newBlueprint = getElementFieldValue(el, 'blueprint_name')
+    if (!stewards.length && newBlueprint)
+      stewards = usersAtStewardAddress(consoleUsers, 'blueprint:' + String(newBlueprint).trim())
+    return stewards.some(function (name) {
+      return String(name).toLowerCase() === username
+    })
+  }
+
+  function runIdentifiersOf(el) {
+    var out = []
+    function add(value) {
+      var s = String(value == null ? '' : value).trim().toLowerCase()
+      if (!s) return
+      if (out.indexOf(s) === -1) out.push(s)
+      if (s.indexOf('/') !== -1) {
+        var tail = s.slice(s.lastIndexOf('/') + 1)
+        if (tail && out.indexOf(tail) === -1) out.push(tail)
+      }
+    }
+    add(elementSlugOf(el))
+    add(elementModelIdOf(el))
+    add(el && el.modelId)
+    add(el && el.slug)
+    return out
+  }
+
+  function isPendingRunFor(el, username) {
+    if (!el) return false
+    if (String(el.concept || '').toLowerCase() !== 'procedure run') return false
+    if (el.lifecycle && el.lifecycle.terminal === true) return false
+    var runIds = runIdentifiersOf(el)
+    if (!runIds.length) return false
+    var list = Array.isArray(consoleElements) ? consoleElements : []
+    return list.some(function (change) {
+      if (!change || String(change.concept || '').toLowerCase() !== 'change') return false
+      var author = normalizedPartyValue(getElementFieldValue(change, 'author'))
+      if (!author || author !== username) return false
+      var runRef = getElementFieldValue(change, 'run')
+      if (runRef == null || runRef === '') return false
+      var refId = String(runRef).trim().toLowerCase()
+      var at = refId.indexOf('@')
+      if (at > 0) refId = refId.slice(0, at)
+      if (refId.indexOf('/') !== -1) refId = refId.slice(refId.lastIndexOf('/') + 1)
+      return Boolean(refId) && runIds.indexOf(refId) !== -1
+    })
+  }
+
+  function serializeMyContentGroups(groups) {
+    return (Array.isArray(groups) ? groups : [])
+      .map(function (group) {
+        var terms = group.map(function (atom) {
+          return atom.raw || formatFacetToken(atom.key, atom.val)
+        })
+        return terms.length > 1 ? '(' + terms.join(' OR ') + ')' : terms[0]
+      })
+      .filter(Boolean)
+      .join(' ')
+  }
+
+  function queryHasMyContent(query, username) {
+    var parsed = parseFilterQuery(query)
+    return parsed.groups.some(function (group) {
+      return isMyContentGroup(group, username)
+    })
+  }
+
+  function withMyContent(query, username) {
+    var current = String(query == null ? '' : query).trim()
+    var u = String(username == null ? '' : username).trim().toLowerCase()
+    if (!u) return current
+    if (queryHasMyContent(current, u)) return current
+    var clause = myContentClauseFor(u)
+    return current ? current + ' ' + clause : clause
+  }
+
+  function withoutMyContent(query) {
+    var raw = String(query == null ? '' : query).trim()
+    if (!raw) return ''
+    var parsed = parseFilterQuery(raw)
+    var kept = parsed.groups.filter(function (group) {
+      return !isMyContentGroup(group, '')
+    })
+    if (kept.length === parsed.groups.length) return raw
+    return serializeMyContentGroups(kept)
+  }
+
+  function chosenUserNow() {
+    return userNamed(getReviewerName())
+  }
+
+  function chosenUsernameNow() {
+    var chosen = chosenUserNow()
+    return chosen && chosen.username ? String(chosen.username).toLowerCase() : ''
   }
 
   // ---- Generic tree / sequence helpers (DOM-free, concept-agnostic) ----
@@ -17284,16 +18247,14 @@ if (typeof window !== 'undefined') {
         badge.textContent = copyBadgeText(origin)
         host.appendChild(badge)
       }
-      // A scoped console shows one view, not the domaiNN, so it skips the glossary.
-      var showVocabulary = !consoleScopeOf(meta)
-      if (parts.length || showVocabulary || origin) {
+      if (parts.length || origin) {
         var infoBtn = doc.createElement('button')
         // The same button as Save Snapshot and Copy AI Prompt, icon only, so the
         // header reads as one family instead of a stray glyph beside the title.
         infoBtn.className = 'nn-navbar-action-btn nn-navbar-info-btn'
         infoBtn.type = 'button'
         infoBtn.setAttribute('aria-label', 'Domain info')
-        infoBtn.setAttribute('title', 'About this domain: template, version and vocabulary')
+        infoBtn.setAttribute('title', 'About this domain: template, version and export copy')
         infoBtn.innerHTML = '<span class="nn-btn-icon">' + UI.icon('info', 15) + '</span>'
 
         var popover = doc.createElement('div')
@@ -17326,8 +18287,6 @@ if (typeof window !== 'undefined') {
               '<div><strong>Uncommitted:</strong> ' + escapeHtml(origin.dirty) + '</div>',
             )
         }
-        if (showVocabulary) popoverLines.push(vocabularyLegendHtml())
-        popoverLines.push(upgradeContractNoteHtml())
         popover.innerHTML = popoverLines.join('')
 
         infoBtn.addEventListener('click', function (ev) {
@@ -17398,6 +18357,7 @@ if (typeof window !== 'undefined') {
     var input = doc.createElement('input')
     input.className = 'nn-reviewer-name'
     input.type = 'text'
+    offerUsers(input)
     input.setAttribute('aria-label', 'Reviewer name')
     var current = getReviewerName()
     // Nudge: the default is a SHARED pseudonym, so several reviewers would collapse
@@ -17408,12 +18368,24 @@ if (typeof window !== 'undefined') {
     }
     input.value = current === DEFAULT_REVIEWER_NAME ? '' : current
     input.placeholder = DEFAULT_REVIEWER_NAME
+    var avatarSlot = doc.createElement('span')
+    avatarSlot.className = 'nn-reviewer-avatar'
+    function syncAvatar() {
+      avatarSlot.innerHTML = ''
+      var chosen = userNamed(getReviewerName())
+      if (chosen) avatarSlot.appendChild(renderAvatar(doc, chosen, 18))
+    }
     input.addEventListener('change', function () {
       setReviewerName(input.value)
       input.value = getReviewerName() === DEFAULT_REVIEWER_NAME ? '' : getReviewerName()
+      syncAvatar()
+      var st = doc.__nnConsoleState || activeState
+      if (st && typeof st.refreshUi === 'function') st.refreshUi()
     })
     chip.appendChild(label)
     chip.appendChild(input)
+    chip.appendChild(avatarSlot)
+    syncAvatar()
     return chip
   }
 
@@ -19487,7 +20459,33 @@ if (typeof window !== 'undefined') {
       host.appendChild(rWrap)
     }
 
-    // 6. Clear filters button if any filter is active
+    // 6. My content toggle (#1637): visible only when the chosen reviewer is a
+    // domaiNN user. On adds the clause `(steward:<me> OR author:<me>)` to the
+    // query itself, so the active-pills row shows it like any other filter.
+    var myUsername = chosenUsernameNow()
+    var myOn = !!myUsername && queryHasMyContent(activeQuery || '', myUsername)
+    var hiddenByMyContent = 0
+    if (myOn) {
+      var withoutMyQuery = withoutMyContent(activeQuery || '')
+      var withoutMyCount = filterElements(elements, withoutMyQuery, filterCtx).length
+      hiddenByMyContent = Math.max(0, withoutMyCount - matchedCount)
+    }
+    if (myUsername) {
+      var myBtn = el('button', 'nn-facet-btn' + (myOn ? ' active' : ''), 'My content')
+      myBtn.type = 'button'
+      myBtn.setAttribute('data-nn-my-content-toggle', 'true')
+      myBtn.setAttribute('aria-pressed', myOn ? 'true' : 'false')
+      myBtn.addEventListener('click', function (e) {
+        e.stopPropagation()
+        var next = myOn
+          ? withoutMyContent(activeQuery || '')
+          : withMyContent(activeQuery || '', myUsername)
+        emitQuery(next)
+      })
+      host.appendChild(myBtn)
+    }
+
+    // 7. Clear filters button if any filter is active
     if (activeQuery) {
       var clearBtn = el(
         'button',
@@ -19509,6 +20507,41 @@ if (typeof window !== 'undefined') {
         host.appendChild(fallbackSort)
       }
       host.appendChild(buildCopyLinkButton())
+    }
+
+    // Banner for My content (#1637): always visible while the filter is on, with
+    // the count of matches it removed and a one-click Show all.
+    var oldMyBar = doc.getElementById ? doc.getElementById('nn-my-content-bar') : null
+    if (oldMyBar && oldMyBar.parentNode) oldMyBar.parentNode.removeChild(oldMyBar)
+    if (myOn) {
+      var myBar = el('div', 'nn-my-content-bar')
+      myBar.id = 'nn-my-content-bar'
+      myBar.setAttribute('data-nn-my-content-bar', 'true')
+      var myBanner = el('div', 'nn-my-content-banner')
+      myBanner.setAttribute('data-nn-my-content-banner', 'true')
+      myBanner.setAttribute('role', 'status')
+      myBanner.appendChild(el('span', 'nn-my-content-banner-text', 'Showing only your content'))
+      myBanner.appendChild(el('span', 'nn-my-content-sep', ' \u00b7 '))
+      var myShowAll = el('button', 'nn-my-content-show-all', 'Show all')
+      myShowAll.type = 'button'
+      myShowAll.setAttribute('data-nn-my-content-show-all', 'true')
+      myShowAll.addEventListener('click', function (e) {
+        e.stopPropagation()
+        emitQuery(withoutMyContent(activeQuery || ''))
+      })
+      myBanner.appendChild(myShowAll)
+      myBar.appendChild(myBanner)
+      var hiddenCount = el(
+        'span',
+        'nn-my-content-hidden',
+        hiddenByMyContent +
+          (hiddenByMyContent === 1 ? ' result hidden by My content' : ' results hidden by My content'),
+      )
+      hiddenCount.setAttribute('data-nn-my-content-hidden', 'true')
+      hiddenCount.setAttribute('data-count', String(hiddenByMyContent))
+      myBar.appendChild(hiddenCount)
+      var myBarMount = toolbarZone || (host && host.parentNode) || doc.body
+      if (myBarMount) myBarMount.appendChild(myBar)
     }
 
     // Row 3 (#nn-active-filters): Active Filter Pills grouped by Boolean Clause
@@ -20383,6 +21416,49 @@ if (typeof window !== 'undefined') {
       empty.appendChild(why)
     }
 
+    var myChosen = chosenUsernameNow()
+    if (myChosen && queryHasMyContent(q, myChosen)) {
+      var withoutMyStateQuery = withoutMyContent(q)
+      var withoutMyStateCount = filterElements(
+        universe,
+        withoutMyStateQuery,
+        filterCtx,
+      ).length
+      if (withoutMyStateCount > 0) {
+        var hiddenNote = el(
+          'div',
+          'nn-element-empty-hidden',
+          withoutMyStateCount +
+            (withoutMyStateCount === 1
+              ? ' result hidden by My content.'
+              : ' results hidden by My content.'),
+        )
+        hiddenNote.setAttribute('data-nn-my-content-hidden-note', 'true')
+        empty.appendChild(hiddenNote)
+      }
+    }
+
+    // Pending runs read the change log: without an exported changes history no
+    // run can be called pending, and the view says so instead of guessing.
+    var pendingRequested = parseFilterQuery(q).operators.some(function (op) {
+      return String(op.key || '').replace(/^[!-]/, '').toLowerCase() === 'pending'
+    })
+    if (pendingRequested) {
+      var scoped = Array.isArray(consoleElements) && consoleElements.length ? consoleElements : universe
+      var hasChanges = scoped.some(function (e) {
+        return e && String(e.concept || '').toLowerCase() === 'change'
+      })
+      if (!hasChanges) {
+        var noHistory = el(
+          'div',
+          'nn-element-empty-no-history',
+          'This export carries no changes, so no run is pending.',
+        )
+        noHistory.setAttribute('data-nn-pending-no-history', 'true')
+        empty.appendChild(noHistory)
+      }
+    }
+
     if (q && typeof onQueryChange === 'function') {
       var parsed = parseFilterQuery(q)
       var actions = el('div', 'nn-element-empty-actions')
@@ -20938,6 +22014,24 @@ if (typeof window !== 'undefined') {
         })
       }
 
+      var cardStewards = stewardsOf(element, consoleUsers, elements)
+        .map(function (name) {
+          return userNamed(name)
+        })
+        .filter(Boolean)
+      if (cardStewards.length) {
+        fields.push({
+          name: 'Steward',
+          value: cardStewards
+            .map(function (u) {
+              return String(u.name || u.username || '')
+            })
+            .join(', '),
+          type: 'party',
+          party: { users: cardStewards },
+        })
+      }
+
       var card = UI.ElementCard(
         {
           id: element.id,
@@ -20984,6 +22078,8 @@ if (typeof window !== 'undefined') {
             var target = refs && isObject(refs[String(refId)]) ? refs[String(refId)] : null
             if (target) renderRefDialog(doc, target)
           },
+          userOf: userNamed,
+          renderAvatar: renderAvatar,
           // A custom sheet for this concept takes the body of the card (never its head):
           // the folded card keeps the exact look it always had, and the generic rows
           // become the sheet's last tab.
@@ -21976,7 +23072,7 @@ if (typeof window !== 'undefined') {
 
   // The Domain view and the views shown as its sub-tabs, in sub-tab order. The first one is
   // the Domain view itself (its "Overview" sub-tab).
-  var DOMAIN_SUBVIEWS = ['domain', 'alerts', 'metamodel', 'structure', 'map', 'versions']
+  var DOMAIN_SUBVIEWS = ['domain', 'alerts', 'metamodel', 'structure', 'map', 'users', 'versions']
 
   // The Knowledge view and the views shown as its sub-tabs, in sub-tab order. The first one is
   // the explorer (its "Elements" sub-tab), the model explorer over the regular elements.
@@ -21997,6 +23093,8 @@ if (typeof window !== 'undefined') {
     milestone: 'tag',
     'git-commit': 'git-branch',
     alerts: 'bell',
+    user: 'user',
+    users: 'user',
   }
 
   // Returns '' when valid, otherwise a message naming the view id and field.
@@ -22301,8 +23399,9 @@ if (typeof window !== 'undefined') {
     })
   }
 
-  // Translates the iNNfo vocabulary for a newcomer. It lives in the header's info
-  // popover: a permanent line under the tabs cost every tab a row of chrome.
+  // Translates the iNNfo vocabulary for a newcomer. It lives in the Versions tab,
+  // beside the upgrade contract: both explain the domain in one place, and the
+  // header's info popover stays focused on the copy that produced this file.
   var VOCABULARY_LEGEND = [
     ['bluepriNNt', 'the template a model follows'],
     ['concept', 'a type of card'],
@@ -22312,7 +23411,8 @@ if (typeof window !== 'undefined') {
 
   // The upgrade contract, in one line. Someone looking at a domain is wondering
   // whether their work survives an upgrade; the answer is short enough to sit
-  // under the version it applies to, and the full page is one link away.
+  // under the version it applies to in the Versions tab, and the full page is
+  // one link away.
   var UPGRADE_CONTRACT_URL =
     'https://cognnitive.com/documentation/#/content/concepts/upgrade-contract'
 
@@ -22953,14 +24053,33 @@ if (typeof window !== 'undefined') {
         } else if (current.q && rawInModel.length && !children.length && ctx.filter && typeof ctx.filter.renderEmptyState === 'function') {
           ctx.filter.renderEmptyState(modelSheet, rawInModel)
         }
-        // Concepts come from every element of the model, never only from what the filter
-        // keeps: the filter decides what you see, not what the model is made of, so the
-        // concept that holds the match stays one click away.
-        var names = (chosen.declaredConcepts || chosen.conceptNames || []).slice()
+        // Concepts follow the filtered element list, so a filter that names two concepts
+        // lists only those. A concept: token stays one click away even without a match yet.
+        var modelConceptNames = {}
         elements.forEach(function (e) {
-          var owner = String(e.modelId || meta.modelId || meta.model || 'model')
-          if (owner !== String(chosen.id)) return
-          if (e.concept && names.indexOf(e.concept) < 0) names.push(e.concept)
+          if (e && e.concept && String(e.modelId || meta.modelId || meta.model || 'model') === String(chosen.id)) {
+            modelConceptNames[String(e.concept).toLowerCase()] = e.concept
+          }
+        })
+        var keptConceptNames = {}
+        inModel.forEach(function (e) {
+          if (e && e.concept) keptConceptNames[e.concept] = true
+        })
+        var names = []
+        ;(chosen.declaredConcepts || chosen.conceptNames || []).forEach(function (name) {
+          if (name && keptConceptNames[name] && names.indexOf(name) < 0) names.push(name)
+        })
+        inModel.forEach(function (e) {
+          if (e && e.concept && names.indexOf(e.concept) < 0) names.push(e.concept)
+        })
+        ;(current.q ? parseFilterQuery(current.q).operators : []).forEach(function (op) {
+          if (op.type !== 'operator' || op.key !== 'concept' || !op.val) return
+          String(op.val).split('|').forEach(function (value) {
+            var needle = String(value || '').trim().toLowerCase()
+            if (!needle) return
+            var display = modelConceptNames[needle] || null
+            if (display && names.indexOf(display) < 0) names.push(display)
+          })
         })
         names.forEach(function (name) { if (name) modelSheet.appendChild(navigationRow('section', name, '', function () { go({ focus: String(chosen.id), concept: name }) })) })
         return
@@ -23620,6 +24739,16 @@ if (typeof window !== 'undefined') {
         external: true,
         source: 'built-in',
         mount: mountAlerts,
+      })
+    }
+    if (summaryModels(meta).length > 0) {
+      views.push({
+        id: 'users',
+        title: 'Users',
+        icon: 'user',
+        order: 49,
+        tone: 'core',
+        panelId: 'nn-tab-users',
       })
     }
     if (meta && meta.versions && typeof meta.versions === 'object') {
@@ -25996,6 +27125,8 @@ if (typeof window !== 'undefined') {
               },
               onGoTo: goTo,
               onCitation: openSource,
+              userOf: userNamed,
+              renderAvatar: renderAvatar,
             },
           ),
         )
@@ -26019,7 +27150,7 @@ if (typeof window !== 'undefined') {
       applied.appendChild(el('h3', 'text-lg font-semibold mb-2', UI.COPY.applied))
       var history = UI.ChangeHistory(
         { changes: changes, byId: byId },
-        { doc: doc, onGoTo: goTo, onRevert: revertChange, onCitation: openSource },
+        { doc: doc, onGoTo: goTo, onRevert: revertChange, onCitation: openSource, userOf: userNamed, renderAvatar: renderAvatar },
       )
       if (history && history.children.length > 0) {
         applied.appendChild(history)
@@ -27327,6 +28458,92 @@ if (typeof window !== 'undefined') {
     file: 'The installation record given at export time.',
   }
 
+
+  // ---- Users tab: who curates this domaiNN and how to add them ---------------------
+  // Users are ordinary kNNowledge elements of the core `users` bluepriNNt (concept
+  // `User`: slug = username, name = display name, role, avatar, steward_of). An empty
+  // tab explains the model and hands over a prompt to paste into the AI, because the
+  // console does not create users by itself.
+  var USERS_ADD_PROMPT =
+    'Create the users of this domaiNN as a kNNowledge document of the users bluepriNNt ' +
+    '(one User element per person, slug = username). For each user set role ' +
+    '(admin or member), steward_of (the document ids, model@element addresses or ' +
+    'blueprint:<name> they curate) and, optionally, a domaiNN-relative avatar path to a ' +
+    'PNG, JPEG, GIF or WebP image of at most 48 KB. Use the nn-innfo skill and the ' +
+    'users blueprint spec; do not edit the console or the tokens by hand.'
+
+  function renderUsersView(doc, meta, model, elements) {
+    var host = doc.getElementById('nn-tab-users')
+    if (!host) return
+    host.innerHTML = ''
+    var root = el('div', 'nn-users-view')
+    var users = usersOf(Array.isArray(elements) ? elements : [])
+    if (!users.length) {
+      var empty = el('section', 'nn-users-empty')
+      empty.appendChild(el('h3', null, 'No users yet'))
+      empty.appendChild(
+        el(
+          'p',
+          'nn-users-hint',
+          'A domaiNN declares its users as ordinary kNNowledge: one User element per person in a ' +
+            'document of the core users bluepriNNt. The console uses them for the reviewer identity, ' +
+            'attribution on changes and runs, avatars, stewardship and the My content filter. ' +
+            'Users are declarative only: they grant and enforce nothing.',
+        ),
+      )
+      var how = el('ul', 'nn-users-how')
+      ;[
+        'Add a document of the users bluepriNNt to this domaiNN (kNNNowledge/users_NN.md) with one User element per person.',
+        'Each User takes a slug (the username), a display name, an optional role (admin or member) and steward_of: the parts of the domaiNN it curates.',
+        'An avatar is optional: a domaiNN-relative path to a small PNG, JPEG, GIF or WebP image (at most 48 KB). Without one the console shows initials.',
+        'Export the console again to see the users here and pick one in the top bar.',
+      ].forEach(function (line) {
+        how.appendChild(el('li', null, line))
+      })
+      empty.appendChild(how)
+      empty.appendChild(
+        el(
+          'p',
+          'nn-users-hint',
+          'Ask the AI to create them for you. Paste this prompt into your AI session:',
+        ),
+      )
+      var pre = el('pre', 'nn-users-prompt', USERS_ADD_PROMPT)
+      pre.setAttribute('data-nn', 'users-prompt')
+      empty.appendChild(pre)
+      root.appendChild(empty)
+      host.appendChild(root)
+      return
+    }
+    var head = el('p', 'nn-users-hint', users.length + (users.length === 1 ? ' user' : ' users') + ' in this domaiNN.')
+    root.appendChild(head)
+    var grid = el('div', 'nn-users-grid')
+    users.forEach(function (u) {
+      var card = el('article', 'nn-users-card')
+      card.setAttribute('data-nn-user', u.username)
+      var avatar = renderAvatar(doc, u, 44)
+      avatar.classList.add('nn-users-card-avatar')
+      card.appendChild(avatar)
+      var body = el('div', 'nn-users-card-body')
+      body.appendChild(el('h4', 'nn-users-card-name', u.name || u.username))
+      body.appendChild(el('p', 'nn-users-card-username', '@' + u.username))
+      var role = el('span', 'nn-users-card-role', u.role || 'member')
+      body.appendChild(role)
+      var stewards = u.stewardOf || []
+      body.appendChild(
+        el(
+          'p',
+          'nn-users-card-hint',
+          stewards.length ? 'Curates: ' + stewards.join(', ') : 'No area declared',
+        ),
+      )
+      card.appendChild(body)
+      grid.appendChild(card)
+    })
+    root.appendChild(grid)
+    host.appendChild(root)
+  }
+
   function renderVersionsView(doc, meta) {
     if (!(meta && meta.versions && typeof meta.versions === 'object')) return
     var host = doc.getElementById('nn-tab-versions')
@@ -27429,6 +28646,11 @@ if (typeof window !== 'undefined') {
     check.appendChild(doc.createTextNode(' to compare with the latest cogNNitive release.'))
     inst.appendChild(check)
     root.appendChild(inst)
+
+    var about = el('section', 'nn-versions-section nn-versions-about')
+    about.appendChild(el('h3', null, 'About this domaiNN'))
+    about.innerHTML += vocabularyLegendHtml() + upgradeContractNoteHtml()
+    root.appendChild(about)
     host.appendChild(root)
   }
 
@@ -28495,6 +29717,7 @@ if (typeof window !== 'undefined') {
       })
     }
 
+    offerUsers(modal.querySelector('[data-nn="identifier"]'))
     root.appendChild(modal)
 
     // Single-header layout: the feedback controls live inside the top navbar
@@ -29406,7 +30629,9 @@ if (typeof window !== 'undefined') {
     }
     lines.push('---', '', '# NN index', '', '* [[Change]]', '', '# NN Change', '')
     var modelName = fallbackModel || meta.source_knowledge || 'model'
-    var includeRunRequests = Boolean(meta && meta.modelId === RUN_REQUESTS_MODEL)
+    var includeRunRequests =
+      Boolean(meta && meta.modelId === RUN_REQUESTS_MODEL) ||
+      Boolean(meta && meta.includeRunRequests)
     var blocks = []
     drafts.forEach(function (d, i) {
       blocks = blocks.concat(draftToChanges(d, i, modelName, author, elements))
@@ -29534,6 +30759,120 @@ if (typeof window !== 'undefined') {
     // addresses resolve exactly as they do in the live page.
     if (Array.isArray(i.elements)) state.elements = i.elements
     return composeExport(state, nonEmptyString(i.reviewer) ? i.reviewer : DEFAULT_REVIEWER_NAME)
+  }
+
+  /**
+   * The changeset document of the console state as it is right now (not of a saved file):
+   * the same bytes the review dialog's preview and the download carry, plus the pending run
+   * requests (so Copy/Download hands over everything pending in one .md). The reviewer name
+   * comes from the argument, else the stored reviewer; the placeholder is refused. Accepts
+   * either the live state object or the console document (a sheet beside the console holds a
+   * store of its own: the document is resolved to the state console booted, or the last one
+   * active, with the sheet's own drafts travelling on `__nnSheetDrafts`).
+   */
+  function composePendingChangeset(state, identifier) {
+    if (state && typeof state.getElementById === 'function') {
+      // A document: the booted state lives on it; the sheet's own drafts travel on
+      // `state.__nnSheetDrafts` (set by the caller that owns them).
+      var docState = state.__nnConsoleState || activeState || {}
+      if (Array.isArray(state.__nnSheetDrafts)) {
+        var sheetDrafts = state.__nnSheetDrafts.slice()
+        docState = Object.assign({}, docState, {
+          store: {
+            drafts: function () {
+              return sheetDrafts.slice()
+            },
+          },
+        })
+      }
+      state = docState
+    }
+    var current =
+      state || (typeof document !== 'undefined' && document.__nnConsoleState) || activeState || {}
+    var id = identifier && String(identifier).trim() ? String(identifier).trim() : getReviewerName()
+    // This one changeset carries the run requests too, so Copy/Download hands over everything
+    // pending in the same .md (the review dialog's download stays model changes only).
+    var withMeta = Object.assign({}, current, {
+      meta: Object.assign({}, current && current.meta, { includeRunRequests: true }),
+    })
+    return composeExport(withMeta, id)
+  }
+
+  /**
+   * Copies the pending changeset .md to the clipboard, the same bytes the review dialog's
+   * download carries. opts: { identifier, onStatus(message) }. Returns a promise when the
+   * clipboard is asynchronous, otherwise { ok, text, filename, items }.
+   */
+  function copyPendingChangeset(doc, state, opts) {
+    var o = opts || {}
+    var active = doc || (typeof document !== 'undefined' ? document : null)
+    var composed = composePendingChangeset(state, o.identifier)
+    function announce(msg) {
+      if (typeof o.onStatus === 'function') o.onStatus(msg)
+      else if (active) showToast(active, msg, /fail|error|cannot|nothing/i.test(msg) ? 'error' : 'success')
+    }
+    if (!composed.ok) {
+      announce('Nothing to copy: ' + (composed.errors || []).join(' '))
+      return { ok: false, errors: composed.errors || [] }
+    }
+    var text = composed.changesetText
+    var win = (active && active.defaultView) || (typeof window !== 'undefined' ? window : null)
+    var clip = win && win.navigator && win.navigator.clipboard
+    if (clip && typeof clip.writeText === 'function') {
+      return clip.writeText(text).then(
+        function () {
+          announce('Copied the changeset to the clipboard.')
+          return { ok: true, text: text, filename: composed.changesetFilename, items: composed.items }
+        },
+        function () {
+          var ok = execCopyFallback(active, text)
+          announce(
+            ok
+              ? 'Copied the changeset to the clipboard.'
+              : 'Copy failed. Select the text and press Ctrl+C.',
+          )
+          return { ok: ok, text: text, filename: composed.changesetFilename, items: composed.items }
+        },
+      )
+    }
+    var ok = execCopyFallback(active, text)
+    announce(
+      ok ? 'Copied the changeset to the clipboard.' : 'Copy failed. Select the text and press Ctrl+C.',
+    )
+    return { ok: ok, text: text, filename: composed.changesetFilename, items: composed.items }
+  }
+
+  /**
+   * Downloads the pending changeset .md as a file, the same bytes copyPendingChangeset
+   * puts on the clipboard. opts: { identifier, onStatus(message) }.
+   */
+  function downloadPendingChangeset(doc, state, opts) {
+    var o = opts || {}
+    var active = doc || (typeof document !== 'undefined' ? document : null)
+    var composed = composePendingChangeset(state, o.identifier)
+    function announce(msg) {
+      if (typeof o.onStatus === 'function') o.onStatus(msg)
+      else if (active) showToast(active, msg, /fail|error|cannot|nothing/i.test(msg) ? 'error' : 'success')
+    }
+    if (!composed.ok) {
+      announce('Nothing to download: ' + (composed.errors || []).join(' '))
+      return { ok: false, errors: composed.errors || [] }
+    }
+    if (active && active.body && typeof Blob !== 'undefined') {
+      var blob = new Blob([composed.changesetText], { type: 'text/markdown;charset=utf-8' })
+      var url = URL.createObjectURL(blob)
+      var anchor = active.createElement('a')
+      anchor.href = url
+      anchor.download = composed.changesetFilename
+      active.body.appendChild(anchor)
+      anchor.click()
+      anchor.remove()
+      setTimeout(function () {
+        URL.revokeObjectURL(url)
+      }, 1000)
+    }
+    announce('Downloaded ' + composed.changesetFilename + '.')
+    return { ok: true, filename: composed.changesetFilename, items: composed.items }
   }
 
   function composeExport(state, identifier) {
@@ -30639,6 +31978,28 @@ if (typeof window !== 'undefined') {
     var identifierProblem = reviewerIdentifierProblem()
     var items = [
       {
+        key: 'copy-changeset',
+        label: 'Copy changeset',
+        icon: menuIconSvg('clipboard-copy'),
+        help: !pending
+          ? 'Nothing is pending: add a change or request a run first.'
+          : hasBlockingProblem
+            ? 'Blocked: a pending change would be rejected on apply. Review it first.'
+            : 'Put the pending changeset .md (changes and run requests) on the clipboard to paste to your AI assistant.',
+        disabled: !pending || Boolean(hasBlockingProblem) || Boolean(identifierProblem),
+      },
+      {
+        key: 'download-changeset',
+        label: 'Download changeset .md',
+        icon: menuIconSvg('download'),
+        help: !pending
+          ? 'Nothing is pending: add a change or request a run first.'
+          : hasBlockingProblem
+            ? 'Blocked: a pending change would be rejected on apply. Review it first.'
+            : 'Save the pending changeset .md as a file to attach or keep.',
+        disabled: !pending || Boolean(hasBlockingProblem) || Boolean(identifierProblem),
+      },
+      {
         key: 'save-to-changes',
         label: 'Save Changes',
         icon: menuIconSvg('folder-check'),
@@ -31116,9 +32477,20 @@ if (typeof window !== 'undefined') {
           else if (key === 'send') sendPending(active, state)
           else if (key === 'copy-agent-prompt') copyAgentPrompt(active, state)
           else if (key === 'review') openExportModal(active, state)
+          else if (key === 'copy-changeset') copyPendingChangeset(active, state, { identifier: getReviewerName() })
+          else if (key === 'download-changeset')
+            downloadPendingChangeset(active, state, { identifier: getReviewerName() })
+        },
+        onOpenModal: function () {
+          var win = active.defaultView || (typeof window !== 'undefined' ? window : null)
+          var st = (win && win.nnProcedureStepper) || (typeof nnProcedureStepper !== 'undefined' ? nnProcedureStepper : null)
+          if (st && typeof st.openSendHandoff === 'function') return st.openSendHandoff(active, win)
+          return null
         },
       },
     )
+    var identity = buildNavbarIdentity(active)
+    if (identity) target.appendChild(identity)
     if (actionsEl) {
       // Save Changes and the domaiNN folder are ONE section: saving needs a folder, and the
       // folder row only means something as the second half of the save. They are wrapped in
@@ -31184,6 +32556,40 @@ if (typeof window !== 'undefined') {
       : ''
   }
 
+  // The identity a person sees top right (#1637): the chosen user's avatar beside a field
+  // that offers the domaiNN users and still takes free text. The header chip lives in
+  // #nn-feedback-banner, which the shell hides, so this is the visible one. Only a domaiNN
+  // that declares users gets it; every other console keeps the field inside the menu.
+  function buildNavbarIdentity(doc) {
+    if (!doc || !consoleUsers.length) return null
+    var box = doc.createElement('label')
+    box.className = 'nn-navbar-identity'
+    box.setAttribute('data-nn', 'navbar-identity')
+    box.setAttribute('title', 'Who is reviewing: pick a user of this domaiNN or type a name')
+    var input = offerUsers(doc.createElement('input'))
+    input.type = 'text'
+    input.className = 'nn-navbar-identity-input'
+    input.setAttribute('aria-label', 'Your user')
+    input.placeholder = 'Who are you?'
+    function paint() {
+      var name = getReviewerName()
+      input.value = name === DEFAULT_REVIEWER_NAME ? '' : name
+      var old = box.querySelector('.nn-avatar')
+      if (old) old.remove()
+      var user = input.value ? userNamed(input.value) : null
+      if (user) box.insertBefore(renderAvatar(doc, user, 22), input)
+    }
+    input.addEventListener('change', function () {
+      setReviewerName(input.value)
+      paint()
+      var st = doc.__nnConsoleState
+      if (st && typeof st.refreshUi === 'function') st.refreshUi()
+    })
+    box.appendChild(input)
+    paint()
+    return box
+  }
+
   // The inline field the menu renders above Save: one place to sign, next to the item
   // that needs the signature. It writes the same stored identifier the header chip and the
   // Review dialog read, so the three never disagree.
@@ -31203,6 +32609,7 @@ if (typeof window !== 'undefined') {
     input.className = 'nn-actions-menu-reviewer-input'
     input.type = 'text'
     input.setAttribute('data-nn', 'reviewer-menu-input')
+    offerUsers(input)
     input.setAttribute('aria-label', 'Reviewer identifier')
     input.placeholder = 'your name'
     var current = getReviewerName()
@@ -31554,6 +32961,7 @@ if (typeof window !== 'undefined') {
     // console exported without the index slot falls back to the elements it
     // already holds, addressed the compact way (`<model-id>@<slug>`).
     var elements = Array.isArray(model.elements) ? model.elements : []
+    installConsoleIdentity(active, meta, elements, schema)
     var payloadCollections = isObject(model.collections) ? model.collections : {}
     if (!Object.keys(payloadCollections).length)
       payloadCollections = collectionsFromElements(elements, meta)
@@ -32100,6 +33508,12 @@ if (typeof window !== 'undefined') {
     if (!initialQuery && uiState && uiState.searchQuery) {
       initialQuery = String(uiState.searchQuery)
     }
+    // A deep link may turn My content on for this session (#1637): read once at
+    // boot, never persisted. The filter is an ordinary query clause.
+    if (!scopedView && hashParam(active, 'mine') === '1') {
+      var linkedMineUser = chosenUsernameNow()
+      if (linkedMineUser) initialQuery = withMyContent(initialQuery, linkedMineUser)
+    }
 
     var searchBox = active.getElementById('nn-search')
     if (searchBox && initialQuery) {
@@ -32243,6 +33657,11 @@ if (typeof window !== 'undefined') {
         schema: schema,
         referenceIndex: referenceIndex,
         getReviewer: getReviewerName,
+        userOf: userNamed,
+        renderAvatar: renderAvatar,
+        stewardsOf: function (element) {
+          return stewardsOf(element, consoleUsers, consoleElements)
+        },
         onDraftsChanged: refreshDraftCounts,
         // Change C: clicking a change's evidence opens the in-domain unit it points
         // at, or the citation dialog when it is an external file.
@@ -32396,6 +33815,7 @@ if (typeof window !== 'undefined') {
     })
     renderMetamodelView(active, schema, matrices, elements)
     renderSummaryView(active, model, schema, meta)
+    renderUsersView(active, meta, model, elements)
     renderVersionsView(active, meta)
     renderMapView(active, model, schema, meta)
 
@@ -32617,6 +34037,11 @@ if (typeof window !== 'undefined') {
     draftStoreId: draftStoreId,
     getReviewerName: getReviewerName,
     setReviewerName: setReviewerName,
+    usersOf: usersOf,
+    userNamed: userNamed,
+    renderAvatar: renderAvatar,
+    stewardsOf: stewardsOf,
+    stewardsOfAddress: stewardsOfAddress,
     parseConfig: parseConfig,
     hasNeed: hasNeed,
     parseSlots: parseSlots,
@@ -32684,6 +34109,10 @@ if (typeof window !== 'undefined') {
     verdictDraft: verdictDraft,
     downloadChangesetExport: downloadChangesetExport,
     copyChangesetPrompt: copyChangesetPrompt,
+    openExportReview: openExportModal,
+    composePendingChangeset: composePendingChangeset,
+    copyPendingChangeset: copyPendingChangeset,
+    downloadPendingChangeset: downloadPendingChangeset,
     copyTextToClipboard: copyTextToClipboard,
     saveSnapshot: saveSnapshot,
     sendPending: sendPending,
@@ -33635,41 +35064,216 @@ if (typeof window !== 'undefined') {
     return {}
   }
 
-  function openSendHandoff(doc, host) {
-      var dialog = makeNode(doc, 'dialog', 'nn-edit-modal proc-send-handoff')
-      dialog.setAttribute('data-proc-send-handoff', '')
-      dialog.setAttribute('aria-label', 'Send your answer')
-      dialog.appendChild(makeNode(doc, 'h2', null, 'Send your answer to continue'))
-      dialog.appendChild(makeNode(doc, 'p', null, 'The next step is handled by the agent. Send your pending changes to the cogNNitive administrator or AI assistant so they can be applied and the run can continue.'))
-      var send = makeNode(doc, 'button', 'proc-action', 'Send pending changes')
-      send.type = 'button'
-      send.setAttribute('data-proc-send-changes', '')
-      send.addEventListener('click', function () {
-        if (typeof dialog.close === 'function') dialog.close()
-        else dialog.removeAttribute('open')
-        var rt = (host && host.nnConsole) || GLOBAL.nnConsole
-        if (rt && typeof rt.sendPending === 'function') rt.sendPending(doc)
-      })
-      dialog.appendChild(send)
-      var copy = makeNode(doc, 'button', 'proc-action', 'Copy prompt for AI')
-      copy.type = 'button'
-      copy.addEventListener('click', function () {
-        var rt = (host && host.nnConsole) || GLOBAL.nnConsole
-        if (rt && typeof rt.copyAgentPrompt === 'function') rt.copyAgentPrompt(doc)
-      })
-      dialog.appendChild(copy)
-      var close = makeNode(doc, 'button', 'proc-action', 'Not now')
-      close.type = 'button'
-      close.addEventListener('click', function () {
-        if (typeof dialog.close === 'function') dialog.close()
-        else dialog.removeAttribute('open')
-      })
-      dialog.appendChild(close)
-      doc.body.appendChild(dialog)
-      dialog.addEventListener('close', function () { dialog.remove() })
-      if (typeof dialog.showModal === 'function') dialog.showModal()
-      else dialog.setAttribute('open', '')
+  /**
+   * The ONE Send dialog. It opens whenever the person's turn ends and the next step belongs
+   * to the agent (after a human answer leads to a system step, or when the run is complete
+   * and waits on a handoff choice), and from a run sheet, so the person sees, before they
+   * leave the console, what to hand over. Two actions, no menu:
+   *   - Copy: puts the pending changeset .md (changes + run requests) on the clipboard;
+   *   - Download: writes the same .md as a file for an e-mail attachment.
+   * It writes nothing to the domaiNN: the agent imports what the person pastes or attaches.
+   * Returns the dialog element so callers (and tests) can inspect it.
+   */
+  function openSendHandoff(doc, host, options) {
+    var opts = options || {}
+    var rt = (host && host.nnConsole) || GLOBAL.nnConsole
+    var existing = doc.querySelector && doc.querySelector('dialog[data-proc-send-handoff]')
+    if (existing && existing.parentNode) existing.parentNode.removeChild(existing)
+    // In a booted console the dialog reads the live console state; in a standalone run sheet
+    // (not inside the console chrome) the drafts come from the sheet's own store, passed in.
+    if (Array.isArray(opts.drafts) && doc) doc.__nnSheetDrafts = opts.drafts.slice()
+    var composedState = doc
+    var dialog = makeNode(doc, 'dialog', 'nn-edit-modal proc-send-handoff')
+    dialog.setAttribute('data-proc-send-handoff', '')
+    dialog.setAttribute('role', 'dialog')
+    dialog.setAttribute('aria-modal', 'true')
+    dialog.setAttribute('aria-label', 'Send your answer to continue')
+    var titleId = 'proc-send-dialog-title'
+    var head = makeNode(doc, 'div', 'nn-edit-modal-head')
+    var title = makeNode(doc, 'h2', null, 'Send your answer to continue')
+    title.id = titleId
+    dialog.setAttribute('aria-labelledby', titleId)
+    head.appendChild(title)
+    var x = makeNode(doc, 'button', 'nn-edit-modal-close', '\u00d7')
+    x.type = 'button'
+    x.setAttribute('aria-label', 'Close dialog')
+    x.addEventListener('click', function () { dismiss() })
+    head.appendChild(x)
+    dialog.appendChild(head)
+
+    var body = makeNode(doc, 'div', 'nn-edit-modal-body proc-send-handoff-body')
+    var lead =
+      opts.lead ||
+      'The next step is handled by the agent. Your changes and requests are ready to hand over in one file: copy the changeset and paste it to your AI assistant, or download it and attach it to your message.'
+    body.appendChild(makeNode(doc, 'p', null, lead))
+    var summary = null
+    if (rt && typeof rt.pendingSummary === 'function') {
+      try {
+        summary = Array.isArray(opts.drafts)
+          ? rt.summarizePending(opts.drafts)
+          : rt.pendingSummary()
+      } catch (e) {
+        summary = null
+      }
     }
+    if (summary && summary.items && summary.items.length) {
+      var list = makeNode(doc, 'ul', 'proc-send-list')
+      summary.items.forEach(function (item) {
+        var li = makeNode(doc, 'li', null, item.label)
+        li.setAttribute('data-nn-pending-kind', item.kind)
+        list.appendChild(li)
+      })
+      body.appendChild(list)
+    } else if (summary && summary.total === 0 && opts.empty) {
+      body.appendChild(makeNode(doc, 'p', 'proc-hint', 'Nothing is pending to send.'))
+    }
+    var status = makeNode(doc, 'div', 'proc-hint proc-send-status', '')
+    status.setAttribute('role', 'status')
+    status.setAttribute('aria-live', 'polite')
+    status.setAttribute('data-proc-send-status', '')
+    body.appendChild(status)
+    dialog.appendChild(body)
+
+    var actions = makeNode(doc, 'div', 'nn-edit-modal-actions proc-send-actions')
+    var copy = makeNode(doc, 'button', 'nn-edit-btn nn-edit-btn-save', 'Copy changeset')
+    copy.type = 'button'
+    copy.setAttribute('data-proc-send-copy', '')
+    copy.title = 'Put the pending changeset .md on the clipboard to paste to your AI assistant'
+    copy.addEventListener('click', function () {
+      if (!rt || typeof rt.copyPendingChangeset !== 'function') {
+        status.textContent = 'Copy is not available in this console.'
+        return
+      }
+      var res = rt.copyPendingChangeset(doc, composedState, {
+        identifier:
+          typeof rt.getReviewerName === 'function' ? rt.getReviewerName() : undefined,
+      })
+      if (res && typeof res.then === 'function') {
+        res.then(
+          function (out) {
+            status.textContent =
+              (out && out.ok === false && out.errors && out.errors.join(' ')) ||
+              'Copied the changeset to the clipboard.'
+          },
+          function () {
+            status.textContent = 'Copy failed. Select the text and press Ctrl+C.'
+          },
+        )
+      } else if (res && res.ok === false) {
+        status.textContent = (res.errors || []).join(' ') || 'Nothing to copy.'
+      } else {
+        status.textContent = 'Copied the changeset to the clipboard.'
+      }
+    })
+    actions.appendChild(copy)
+
+    var download = makeNode(doc, 'button', 'nn-edit-btn nn-edit-btn-secondary', 'Download .md')
+    download.type = 'button'
+    download.setAttribute('data-proc-send-download', '')
+    download.title = 'Save the pending changeset .md as a file to attach or keep'
+    download.addEventListener('click', function () {
+      if (!rt || typeof rt.downloadPendingChangeset !== 'function') {
+        status.textContent = 'Download is not available in this console.'
+        return
+      }
+      var res = rt.downloadPendingChangeset(doc, composedState, {
+        identifier:
+          typeof rt.getReviewerName === 'function' ? rt.getReviewerName() : undefined,
+      })
+      if (res && typeof res.then === 'function') {
+        res.then(
+          function (out) {
+            status.textContent =
+              (out && out.ok === false && out.errors && out.errors.join(' ')) ||
+              'Downloaded ' + ((out && out.filename) || 'the changeset') + '.'
+          },
+          function () {
+            status.textContent = 'Download failed.'
+          },
+        )
+      } else if (res && res.ok === false) {
+        status.textContent = (res.errors || []).join(' ') || 'Nothing to download.'
+      } else {
+        status.textContent = 'Downloaded ' + ((res && res.filename) || 'the changeset') + '.'
+      }
+    })
+    actions.appendChild(download)
+
+    if (rt && typeof rt.sendPending === 'function') {
+      var sendFile = makeNode(doc, 'button', 'nn-edit-btn nn-edit-btn-secondary', 'Send console file')
+      sendFile.type = 'button'
+      sendFile.setAttribute('data-proc-send-file', '')
+      sendFile.title = 'Save this console, with every pending answer inside, as the one file the agent imports (import_console)'
+      sendFile.addEventListener('click', function () {
+        dismiss()
+        try {
+          Promise.resolve(rt.sendPending(doc, undefined)).then(function () {}, function () {})
+        } catch (e) {
+          /* ignore */
+        }
+      })
+      actions.appendChild(sendFile)
+    }
+    if (rt && typeof rt.openExportReview === 'function') {
+      var review = makeNode(doc, 'button', 'nn-edit-btn nn-edit-btn-secondary', 'Review what you send')
+      review.type = 'button'
+      review.setAttribute('data-proc-send-review', '')
+      review.title = 'Read-only list of what will be sent, with per-item discard'
+      review.addEventListener('click', function () {
+        dismiss()
+        try {
+          rt.openExportReview(doc, undefined)
+        } catch (e) {
+          /* ignore */
+        }
+      })
+      actions.appendChild(review)
+    }
+    var close = makeNode(doc, 'button', 'nn-edit-btn nn-edit-btn-cancel', 'Close')
+    close.type = 'button'
+    close.setAttribute('data-proc-send-close', '')
+    close.addEventListener('click', function () { dismiss() })
+    actions.appendChild(close)
+    dialog.appendChild(actions)
+
+    function dismiss() {
+      if (typeof dialog.close === 'function') {
+        try {
+          if (dialog.open) dialog.close()
+          else dialog.removeAttribute('open')
+        } catch (e) {
+          dialog.removeAttribute('open')
+        }
+      } else dialog.removeAttribute('open')
+      if (dialog.parentNode) dialog.parentNode.removeChild(dialog)
+    }
+    dialog.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Escape') return
+      ev.preventDefault()
+      dismiss()
+    })
+    dialog.addEventListener('click', function (ev) {
+      if (ev.target === dialog) dismiss()
+    })
+    dialog.addEventListener('close', function () {
+      if (dialog.parentNode) dialog.parentNode.removeChild(dialog)
+    })
+    ;(doc.body || doc.documentElement).appendChild(dialog)
+    try {
+      if (typeof dialog.showModal === 'function') dialog.showModal()
+      else dialog.setAttribute('open', 'open')
+    } catch (e) {
+      dialog.setAttribute('open', 'open')
+    }
+    if (typeof copy.focus === 'function') {
+      try {
+        copy.focus()
+      } catch (e) {
+        /* ignore */
+      }
+    }
+    return dialog
+  }
 
 
   function mount(container, payload, viewCtx) {
@@ -36420,6 +38024,39 @@ if (typeof window !== 'undefined') {
 
       var actions = make('div', 'nn-edit-modal-actions')
       if (copyBtn) actions.appendChild(copyBtn)
+      var rtHandoff = runtime && typeof runtime.copyPendingChangeset === 'function' ? runtime : null
+      if (rtHandoff) {
+        var handoffStatus = bodyEl.querySelector('[data-proc-handoff-status]')
+        var say = function (msg) {
+          if (handoffStatus) handoffStatus.textContent = msg
+        }
+        actions.appendChild(
+          button(
+            'nn-edit-btn nn-edit-btn-secondary',
+            'Copy changeset',
+            function () {
+              var res = rtHandoff.copyPendingChangeset(document, undefined, { onStatus: say })
+              if (res && typeof res.then === 'function') res.then(function () {}, function () {
+                say('Copy failed. Select the text and press Ctrl+C.')
+              })
+            },
+            { 'data-proc-handoff-copy-changeset': '' },
+          ),
+        )
+        actions.appendChild(
+          button(
+            'nn-edit-btn nn-edit-btn-secondary',
+            'Download .md',
+            function () {
+              var res = rtHandoff.downloadPendingChangeset(document, undefined, { onStatus: say })
+              if (res && typeof res.then === 'function') res.then(function () {}, function () {
+                say('Download failed.')
+              })
+            },
+            { 'data-proc-handoff-download-changeset': '' },
+          ),
+        )
+      }
       actions.appendChild(
         button('nn-edit-btn nn-edit-btn-cancel', 'Close', dismiss, {
           'data-proc-handoff-close': '',
@@ -36750,7 +38387,12 @@ if (typeof window !== 'undefined') {
       selectedStep = null
       savedNote = null
       render()
-      if (handoff) openSendHandoff(document, host)
+      if (handoff)
+        openSendHandoff(
+          document,
+          host,
+          store && typeof store.drafts === 'function' ? { drafts: store.drafts() } : undefined,
+        )
     }
 
     // ---- Capture: the template fields a run asks its person for ----
@@ -37758,9 +39400,10 @@ if (typeof window !== 'undefined') {
     link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />',
     gear: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" /><circle cx="12" cy="12" r="3" />',
   }
+  // The two columns say different things, and each draws its glyph bare (no round badge nor
+  // diamond around it): the list row shows who runs the step (human, robot or engine) and
+  // the rail node shows what the step IS (decision, call or task).
   var SPINE_ACTOR_GLYPH = { human: 'user', agent: 'bot', engine: 'cpu' }
-  // The list row shows what the step IS, not who runs it: the rail node keeps the actor
-  // glyph and colour, so the two columns say different things.
   function spineNatureGlyph(step) {
     var t = String((step && step.stepType) || '').trim().toLowerCase()
     if (t === 'decision') return 'question'
@@ -38323,9 +39966,11 @@ if (typeof window !== 'undefined') {
       // Only a step the run left behind is dimmed; one still ahead is hollow, not faded.
       var off = !!run && st === 'off_path'
       var hollow = off || (!!run && st === 'pending')
+      var nature = spineNatureGlyph(step)
       var g = doc.createElementNS(SPINE_SVG_NS, 'g')
       g.setAttribute('data-step', slug)
       g.setAttribute('data-lane', String(laneOf(slug)))
+      g.setAttribute('data-nature', nature)
       if (off) g.setAttribute('opacity', dimOff ? '0.5' : '0.14')
       if (run && state && state.currentStep === slug && !TERMINAL_RUN[state.status]) {
         g.setAttribute('class', 'ptv-cur')
@@ -38349,14 +39994,16 @@ if (typeof window !== 'undefined') {
       shape.setAttribute('stroke', colour)
       shape.setAttribute('stroke-width', '2.4')
       g.appendChild(shape)
+      // The node is the glyph: the nature icon sits on the plain circle/diamond, no second shape.
       var glyph = doc.createElementNS(SPINE_SVG_NS, 'g')
+      glyph.setAttribute('class', 'ptv-glyph')
       glyph.setAttribute('transform', 'translate(' + (x - 6.5) + ' ' + (y - 6.5) + ') scale(0.54)')
       glyph.setAttribute('fill', 'none')
       glyph.setAttribute('stroke', hollow ? colour : 'var(--nn-surface, #fff)')
       glyph.setAttribute('stroke-width', '2.4')
       glyph.setAttribute('stroke-linecap', 'round')
       glyph.setAttribute('stroke-linejoin', 'round')
-      glyph.innerHTML = SPINE_ICONS[SPINE_ACTOR_GLYPH[actor] || 'cpu']
+      glyph.innerHTML = SPINE_ICONS[nature] || SPINE_ICONS.gear
       g.appendChild(glyph)
       svg.appendChild(g)
     })
@@ -38384,10 +40031,9 @@ if (typeof window !== 'undefined') {
       row.style.height = SPINE_ROW + 'px'
       row.appendChild(makeNode(doc, 'span', 'ptv-num', String(i + 1).padStart(2, '0')))
       var actor = spineActorOf(step)
-      var nature = spineNatureGlyph(step)
       var ico = makeNode(doc, 'span', 'ptv-ico ' + actor)
-      ico.setAttribute('data-nature', nature)
-      ico.appendChild(spineSvgIcon(doc, nature, 20))
+      ico.setAttribute('data-actor', actor)
+      ico.appendChild(spineSvgIcon(doc, SPINE_ACTOR_GLYPH[actor] || 'cpu', 20))
       row.appendChild(ico)
       var nameWrap = makeNode(doc, 'span', 'ptv-name')
       var callTarget = step.call
@@ -39617,7 +41263,12 @@ if (typeof window !== 'undefined') {
       var needsHandoff = action === 'complete' && isHumanStep(stepsMap()[step]) && nextStep && isSystemStep(nextStep)
       selectedStep = null
       render()
-      if (needsHandoff) openSendHandoff(doc, host)
+      if (needsHandoff)
+        openSendHandoff(
+          doc,
+          host,
+          store && typeof store.drafts === 'function' ? { drafts: store.drafts() } : undefined,
+        )
     }
 
     /** What a pending request on a step records, said as the fact it is. */
@@ -40004,6 +41655,18 @@ if (typeof window !== 'undefined') {
           row.appendChild(undo)
         }
         box.appendChild(row)
+        // The one Send dialog: the choice is a draft; the person hands it the same way
+        // (Copy or Download the changeset) from here, beside the pending answer.
+        var sendTo = makeNode(doc, 'button', 'proc-action proc-send-open', 'Copy changeset to the agent')
+        sendTo.type = 'button'
+        sendTo.setAttribute('data-proc-send-open', draft.choice)
+        sendTo.addEventListener('click', function () {
+          openSendHandoff(doc, host, {
+            lead:
+              'Your choice is recorded in this console. Copy or download the changeset and hand it to your AI assistant so the choice is registered and the run can be closed.',
+          })
+        })
+        box.appendChild(sendTo)
       } else if (store) {
         box.appendChild(
           makeNode(
@@ -40404,5 +42067,6 @@ if (typeof window !== 'undefined') {
     inboxOf: inboxOf,
     eventsOfRequests: eventsOfRequests,
     projectRun: projectRun,
+    openSendHandoff: openSendHandoff,
   }
 })

@@ -1449,11 +1449,51 @@
     )
   }
 
+  function renderFieldParty(d, doc, opts) {
+    var party = d.party && typeof d.party === 'object' ? d.party : {}
+    if (Array.isArray(party.users) && party.users.length) {
+      var group = makeEl(doc, 'span', 'nn-change-party-group')
+      party.users.forEach(function (member) {
+        var u = member && typeof member === 'object' ? member : { username: String(member || '') }
+        var chip = makeEl(doc, 'span', 'nn-change-party')
+        if (u.username) chip.setAttribute('data-nn-user', String(u.username))
+        if (opts && typeof opts.renderAvatar === 'function') {
+          var memberAvatar = opts.renderAvatar(doc, u, 16)
+          if (memberAvatar) chip.appendChild(memberAvatar)
+        }
+        chip.appendChild(
+          makeEl(doc, 'span', 'nn-change-party-name', String(u.name || u.username || '')),
+        )
+        group.appendChild(chip)
+      })
+      return group
+    }
+    var raw = String(party.raw == null ? (d.value == null ? '' : d.value) : party.raw)
+    var user =
+      typeof (opts && opts.userOf) === 'function' ? opts.userOf(raw) : party.user || null
+    var wrap = makeEl(doc, 'span', 'nn-change-party')
+    if (user) {
+      wrap.setAttribute('data-nn-user', String(user.username || ''))
+      if (opts && typeof opts.renderAvatar === 'function') {
+        var avatar = opts.renderAvatar(doc, user, 16)
+        if (avatar) wrap.appendChild(avatar)
+      }
+      wrap.appendChild(
+        makeEl(doc, 'span', 'nn-change-party-name', String(user.name || user.username || raw)),
+      )
+    } else {
+      wrap.appendChild(makeEl(doc, 'span', 'nn-change-party-name', raw))
+    }
+    return wrap
+  }
+
   function FieldValue(data, opts) {
     var doc = resolveDoc(opts)
     var d = data && typeof data === 'object' ? data : {}
     var value = d.value
     var type = String(d.type || '').toLowerCase()
+
+    if (d.party) return renderFieldParty(d, doc, opts)
 
     // 1. Value-shape renderers, independent of the declared type.
     if (type === 'boolean' || typeof value === 'boolean') return renderFieldBoolean(d, doc)
@@ -2248,6 +2288,7 @@
                 value: fr.value,
                 type: fr.type,
                 ref: fr.ref,
+                party: fr.party,
                 citations: fr.citations,
                 model: unitModel,
                 element: elSlug || data.id,
@@ -2261,6 +2302,8 @@
                 isKnowledgeBound: opts && opts.isKnowledgeBound,
                 referenceIndex: opts && opts.referenceIndex,
                 onReference: opts && opts.onReference,
+                userOf: opts && opts.userOf,
+                renderAvatar: opts && opts.renderAvatar,
               },
             ),
           )
@@ -2484,6 +2527,10 @@
       if (value === undefined || value === null || value === '') return
       fields.push({ name: name, value: String(value) })
     }
+    function pushParty(label, raw) {
+      if (raw === undefined || raw === null || String(raw) === '') return
+      fields.push({ name: label, value: String(raw), party: { raw: String(raw) } })
+    }
 
     if (variant === 'draft') {
       if (op === 'accept_warnings') {
@@ -2517,8 +2564,11 @@
       push('concept', e.concept)
       push('name', e.name)
     }
-    push('author', e.author)
+    pushParty('Proposed by', e.author)
     if (variant === 'applied') {
+      if (String(e.status || '').toLowerCase() === 'applied' && e.reviewer) {
+        pushParty('Approved by', e.reviewer)
+      }
       push('status', e.status)
       if (op === 'accept_warnings') {
         push('codes', Array.isArray(e.codes) ? '[' + e.codes.join(', ') + ']' : e.codes)
@@ -2711,6 +2761,8 @@
         lazy: true,
         onCite: opts.onCite,
         head: head,
+        userOf: opts.userOf,
+        renderAvatar: opts.renderAvatar,
       },
     )
     // Semantic hooks for the hosts: which change this sheet is and what state it
@@ -2786,6 +2838,8 @@
                     opts.onCitation(citationSource(citeData))
                   }
                 : null,
+            userOf: opts.userOf,
+            renderAvatar: opts.renderAvatar,
           },
         ),
       )
@@ -2831,6 +2885,8 @@
           applied: status === 'applied',
           entry: Object.assign({}, c, {
             author: c.author || (cs && cs.author),
+            reviewer: c.reviewer || (cs && cs.reviewer),
+            status: status,
             timestamp: (cs && cs.appliedAt) || c.timestamp,
             resolution: status === 'applied' ? undefined : c.resolution || (cs && cs.resolution),
           }),
@@ -2864,6 +2920,8 @@
                     opts.onCitation(citationSource(citeData))
                   }
                 : null,
+            userOf: opts.userOf,
+            renderAvatar: opts.renderAvatar,
           },
         ),
       )
@@ -3475,6 +3533,28 @@
           return f && f.name !== 'sources' && f.name !== 'source'
         })
       }
+      if (el && typeof (opts && opts.stewardsOf) === 'function') {
+        var stewardNames = opts.stewardsOf(el) || []
+        var stewardUsers = stewardNames
+          .map(function (name) {
+            return typeof (opts && opts.userOf) === 'function' ? opts.userOf(name) : null
+          })
+          .filter(Boolean)
+        if (stewardUsers.length) {
+          cardFields = cardFields.concat([
+            {
+              name: 'Steward',
+              value: stewardUsers
+                .map(function (u) {
+                  return String(u.name || u.username || '')
+                })
+                .join(', '),
+              type: 'party',
+              party: { users: stewardUsers },
+            },
+          ])
+        }
+      }
 
       var card = ElementCard(
         {
@@ -3498,6 +3578,8 @@
           onRef: opts && opts.onRef,
           onCite: opts && opts.onCite,
           onKnowledge: opts && opts.onKnowledge,
+          userOf: opts && opts.userOf,
+          renderAvatar: opts && opts.renderAvatar,
           sheet: opts && opts.sheet,
         },
       )
@@ -3780,6 +3862,8 @@
               collapsible: true,
               open: false,
               onCite: opts && typeof opts.onEvidence === 'function' ? opts.onEvidence : undefined,
+              userOf: opts && opts.userOf,
+              renderAvatar: opts && opts.renderAvatar,
             },
           ),
         )
@@ -4527,12 +4611,13 @@
   // only detail surface.
   //
   // data: { sendLabel, draftsCount, menuItems: [{ key, label, help, disabled, icon }] }
-  // opts: { doc, onSelect(key) }
+  // opts: { doc, onSelect(key), onOpenModal() }
   function TopBarActions(data, opts) {
     opts = opts || {}
     var doc = resolveDoc(opts)
     if (!doc) throw new TypeError('nnUI.TopBarActions: doc is required')
     var onSelect = typeof opts.onSelect === 'function' ? opts.onSelect : null
+    var onOpenModal = typeof opts.onOpenModal === 'function' ? opts.onOpenModal : null
     var d = data || {}
     var draftsCount = typeof d.draftsCount === 'number' ? d.draftsCount : 0
     var sendLabel =
@@ -4567,7 +4652,7 @@
             class="nn-navbar-action-btn nn-btn-send"
             data-nn="export-menu"
             data-pending=${String(draftsCount)}
-            aria-haspopup="menu"
+            aria-haspopup=${onOpenModal ? 'dialog' : 'menu'}
             aria-expanded="false"
             title="Everything you can hand back, in one place"
           >
@@ -4578,7 +4663,7 @@
         </div>
       `
       renderFn(vnode, container)
-      appendActionsMenu(doc, container, menuItems, onSelect, opts)
+      appendActionsMenu(doc, container, menuItems, onSelect, onOpenModal ? Object.assign({}, opts, { modal: true }) : opts)
       return container
     }
 
@@ -4591,7 +4676,7 @@
     trigger.setAttribute('type', 'button')
     trigger.setAttribute('data-nn', 'export-menu')
     trigger.setAttribute('data-pending', String(draftsCount))
-    trigger.setAttribute('aria-haspopup', 'menu')
+    trigger.setAttribute('aria-haspopup', onOpenModal ? 'dialog' : 'menu')
     trigger.setAttribute('aria-expanded', 'false')
     trigger.setAttribute('title', 'Everything you can hand back, in one place')
     trigger.innerHTML = '<span class="nn-btn-icon">' + sendSvg + '</span>'
@@ -4603,7 +4688,7 @@
     trigger.appendChild(caret)
     inline.appendChild(trigger)
 
-    appendActionsMenu(doc, wrap, menuItems, onSelect, opts)
+    appendActionsMenu(doc, wrap, menuItems, onSelect, onOpenModal ? Object.assign({}, opts, { modal: true }) : opts)
     return wrap
   }
 
@@ -4622,8 +4707,12 @@
    */
   function appendActionsMenu(doc, group, menuItems, onSelect, opts) {
     var trigger = group.querySelector('[data-nn="export-menu"]')
-    var menu = makeEl(doc, 'div', 'nn-navbar-actions-menu')
-    menu.setAttribute('role', 'menu')
+    // In modal mode the same list of ways back is a <dialog> shown modally instead of a
+    // dropdown hanging off the control: one surface, the same items, no hover menu.
+    var modal = Boolean(opts && opts.modal)
+    var menu = makeEl(doc, modal ? 'dialog' : 'div', 'nn-navbar-actions-menu')
+    menu.setAttribute('role', modal ? 'dialog' : 'menu')
+    if (modal) menu.setAttribute('aria-modal', 'true')
     menu.setAttribute('data-nn', 'navbar-actions-menu')
     menu.setAttribute('data-open', 'false')
 
@@ -4631,8 +4720,41 @@
     if (beforeItems && beforeItems.nodeType) menu.appendChild(beforeItems)
 
     function setOpen(open) {
+      if (modal) {
+        if (open) {
+          if (typeof menu.showModal === 'function') {
+            if (!menu.open) {
+              try {
+                menu.showModal()
+              } catch (e) {
+                menu.setAttribute('open', 'open')
+              }
+            }
+          } else menu.setAttribute('open', 'open')
+        } else if (menu.open) {
+          if (typeof menu.close === 'function') {
+            try {
+              menu.close()
+            } catch (e) {
+              menu.removeAttribute('open')
+            }
+          } else menu.removeAttribute('open')
+        } else menu.removeAttribute('open')
+      }
       menu.setAttribute('data-open', open ? 'true' : 'false')
       if (trigger) trigger.setAttribute('aria-expanded', open ? 'true' : 'false')
+    }
+    if (modal) {
+      menu.addEventListener('cancel', function (e) {
+        if (e && e.preventDefault) e.preventDefault()
+        setOpen(false)
+      })
+      menu.addEventListener('close', function () {
+        setOpen(false)
+      })
+      menu.addEventListener('click', function (e) {
+        if (e && e.target === menu) setOpen(false)
+      })
     }
 
     menuItems.forEach(function (entry) {
