@@ -837,6 +837,9 @@
     // together, exactly as the card draws the edge.
     var pairAt = key === 'field' ? opVal.indexOf('|') : -1
     if (pairAt > 0) {
+      // `opVal` is already `<field>|<target>` (key is `field`). parseFilterQuery
+      // lowercases the whole value; matchesRelationPair compares the field half
+      // case-insensitively and resolves the target through relationTargetMatches.
       var pairMatch = matchesRelationPair(el, opVal)
       return isNeg ? !pairMatch : pairMatch
     }
@@ -2595,6 +2598,7 @@
 
       allConcepts.forEach(function (c) {
         var item = el('label', 'nn-facet-item')
+        item.setAttribute('data-concept', c.name)
         var cb = el('input', 'nn-facet-checkbox')
         cb.type = 'checkbox'
         cb.setAttribute('data-facet-value', c.name)
@@ -3831,339 +3835,9 @@
   }
 
 
-  // Flattens the domaiNN's models into rail entries grouped by blueprint, so the
-  // Knowledge rail is never a flat dump of every model. The key is the payload's own
-  // `blueprint` (derived from each model's parent_spec, so it always exists); nothing
-  // here knows about a specific domaiNN. A group entry is emitted only when the
-  // domaiNN has more than one blueprint, so a single-blueprint console keeps today's
-  // flat list.
-  // ponytail: one grouping level only. Ceiling — a domaiNN whose models all share one
-  // blueprint still renders one long group; upgrade = a second nested axis (concept or
-  // path) or a registered custom view.
-  function flattenBlueprintGroups(models) {
-    var input = Array.isArray(models) ? models : []
-    var order = []
-    var byKey = {}
-    input.forEach(function (m) {
-      var key = String((m && (m.blueprint || m.family)) || '').trim()
-      if (!key) key = 'Other'
-      if (!byKey[key]) {
-        byKey[key] = []
-        order.push(key)
-      }
-      byKey[key].push(m)
-    })
-    if (order.length <= 1) {
-      return input.map(function (m) {
-        return { kind: 'model', model: m }
-      })
-    }
-    order.sort(function (a, b) {
-      if (byKey[b].length !== byKey[a].length) return byKey[b].length - byKey[a].length
-      return a < b ? -1 : a > b ? 1 : 0
-    })
-    var out = []
-    order.forEach(function (key) {
-      out.push({ kind: 'group', label: key, count: byKey[key].length })
-      byKey[key].forEach(function (m) {
-        out.push({ kind: 'model', model: m })
-      })
-    })
-    return out
-  }
-
-  function renderRail(
-    doc,
-    concepts,
-    counts,
-    draftCountsByConcept,
-    onSelect,
-    state,
-    activeQuery,
-    scopedModels,
-  ) {
-    var rail = doc.getElementById('nn-rail')
-    if (!rail) return
-    rail.innerHTML = ''
-
-    var queryStr =
-      activeQuery !== undefined
-        ? activeQuery
-        : (doc.getElementById('nn-search') && doc.getElementById('nn-search').value) || ''
-    var parsedRailQuery = parseFilterQuery(queryStr)
-    var activeModels = []
-    var activeConcepts = []
-    parsedRailQuery.operators.forEach(function (op) {
-      if (op.key === 'model' || op.key === 'file') activeModels.push(String(op.val).toLowerCase())
-      else if (op.key === 'concept') activeConcepts.push(String(op.val).toLowerCase())
-    })
-
-    function mk(tag) {
-      return doc.createElement ? doc.createElement(tag) : el(tag)
-    }
-    // Per-model concept view: which concepts this model declares, and how many of its
-    // own elements carry each one. The rail rows under a model must report that model's
-    // numbers — the domaiNN-wide totals belong to the facet dropdown, not to a row that
-    // hangs off one model.
-    function conceptDataForModel(m) {
-      var mid = String(m.id || m.filePath)
-      var counts = {}
-      var seen = {}
-      var out = []
-      ;(state && Array.isArray(state.elements) ? state.elements : []).forEach(function (e) {
-        if (!e) return
-        if (String(e.modelId || e.modelFile || '') !== mid) return
-        if (!e.concept) return
-        counts[e.concept] = (counts[e.concept] || 0) + 1
-        if (!seen[e.concept]) {
-          seen[e.concept] = true
-          out.push(e.concept)
-        }
-      })
-      if (!out.length && Array.isArray(m.conceptNames)) {
-        m.conceptNames.forEach(function (c) {
-          if (c && !seen[c]) {
-            seen[c] = true
-            out.push(c)
-          }
-        })
-      }
-      return { names: out, counts: counts }
-    }
-
-    // `scopedModels` is the tab's own slice of the domaiNN (Knowledge shows content,
-    // Structure shows the declared collections). When the caller passes one, it is
-    // authoritative — even a single model keeps its row, because the tab was chosen.
-    var models = Array.isArray(scopedModels)
-      ? scopedModels.length
-        ? scopedModels
-        : null
-      : state && state.meta && Array.isArray(state.meta.models) && state.meta.models.length > 1
-        ? state.meta.models
-        : null
-
-    // Hierarchical rail: Level 1 = one <details> per model, Level 2 = its concepts
-    // nested inside. Clicking a model sets the `model:` facet; clicking a concept
-    // sets the `concept:` facet. Falls back to the flat concept list for single-model
-    // consoles (models absent or length <= 1).
-    if (models) {
-      if (state && !state._collapsedModels) state._collapsedModels = {}
-      var list = mk('ul')
-      if (list) list.className = 'menu menu-xs bg-base-100 p-2 w-full'
-      var globalIndex = 0
-      var globalConcepts = Array.isArray(concepts) ? concepts : []
-      function conceptColor(name) {
-        var def = globalConcepts.filter(function (c) {
-          return (typeof c === 'string' ? c : c.name) === name
-        })[0]
-        return (def && def.color) || null
-      }
-      // Each blueprint is an accordion section: collapsed at first, and (where the
-      // browser honors <details name>) opening one closes the others, so a single
-      // blueprint is on screen at a time. Without that support each section still
-      // opens and closes on its own.
-      var host = list
-      flattenBlueprintGroups(models).forEach(function (entry) {
-        if (entry.kind === 'group') {
-          var groupLi = mk('li')
-          var groupDetails = mk('details')
-          if (groupDetails) {
-            groupDetails.className = 'collapse collapse-arrow nn-rail-blueprint'
-            if (groupDetails.setAttribute) groupDetails.setAttribute('name', 'nn-rail-blueprint')
-            groupDetails.open = false
-            var groupSummary = mk('summary')
-            if (groupSummary) {
-              groupSummary.className = 'collapse-title min-h-0 py-2 pr-8'
-              groupSummary.textContent = entry.label + ' (' + entry.count + ')'
-            }
-            groupDetails.appendChild(groupSummary)
-            var groupList = mk('ul')
-            if (groupList) groupList.className = 'menu menu-xs p-2 w-full'
-            groupDetails.appendChild(groupList)
-            groupLi.appendChild(groupDetails)
-            list.appendChild(groupLi)
-            host = groupList
-          }
-          return
-        }
-        var m = entry.model
-        var mid = String(m.id || m.filePath)
-        var li = mk('li')
-        var details = mk('details')
-        details.className = 'collapse collapse-arrow'
-        details.open = !(state && state._collapsedModels && state._collapsedModels[mid])
-        var summary = mk('summary')
-        var isModelActive = activeModels.indexOf(mid.toLowerCase()) !== -1
-        summary.className = 'collapse-title min-h-0 py-2 pr-8' + (isModelActive ? ' active' : '')
-        summary.setAttribute('data-model', mid)
-        summary.appendChild(
-          UI.Ku(
-            'document',
-            { id: m.id || m.filePath || m.title, label: m.title || m.filePath || 'Model' },
-            { doc: doc },
-          ),
-        )
-        summary.appendChild(
-          el(
-            'span',
-            'nn-rail-count badge badge-ghost badge-xs',
-            String(Number(m.elementCount) || 0),
-          ),
-        )
-        summary.addEventListener('click', function (e) {
-          // Clicking the chevron zone on the right edge toggles accordion open/close
-          // without clobbering the active search filter.
-          var w = summary.clientWidth || 0
-          var x = e && typeof e.offsetX === 'number' ? e.offsetX : 0
-          if (w > 0 && x > w - 30) {
-            if (state && state._collapsedModels) {
-              setTimeout(function () {
-                state._collapsedModels[mid] = !details.open
-              }, 0)
-            }
-            return
-          }
-          if (e && typeof e.preventDefault === 'function') e.preventDefault()
-          if (typeof onSelect === 'function') onSelect(formatFacetToken('model', mid))
-        })
-        details.appendChild(summary)
-
-        var sub = mk('ul')
-        var modelConceptData = conceptDataForModel(m)
-        var names = modelConceptData.names
-        var modelConceptCounts = modelConceptData.counts
-        var modelSet = {}
-        names.forEach(function (n) {
-          modelSet[n] = true
-        })
-        if (!names.length) {
-          globalConcepts.forEach(function (c) {
-            var nm = typeof c === 'string' ? c : c.name
-            if (nm && !modelSet[nm]) {
-              modelSet[nm] = true
-              names.push(nm)
-            }
-          })
-        }
-        var midLower = String(mid).toLowerCase()
-        names.forEach(function (name) {
-          var cli = mk('li')
-          var a = mk('a')
-          if (a) {
-            a.setAttribute('data-concept', String(name))
-            // A concept row hangs off ONE model, so it counts and filters WITHIN that
-            // model. Reading the domaiNN-wide total here (and setting a bare
-            // `concept:` facet on click) made every row show the same number and light
-            // up every model's matching concept.
-            var isActive =
-              activeConcepts.indexOf(String(name).toLowerCase()) !== -1 &&
-              (activeModels.length === 0 || activeModels.indexOf(midLower) !== -1)
-            a.className = 'nn-rail-item' + (isActive ? ' active' : '')
-            var cMeta = conceptMetaOf(globalConcepts, name)
-            var color = cMeta.hexColor
-            a.setAttribute('data-concept-slot', String(cMeta.slot))
-            if (color) a.style.setProperty('--rail-concept-color', color)
-            a.appendChild(
-              UI.Ku(
-                'section',
-                { model: mid, concept: name, label: name, index: cMeta.index, color: cMeta.color },
-                { doc: doc },
-              ),
-            )
-            a.appendChild(
-              el(
-                'span',
-                'nn-rail-count badge badge-ghost badge-xs',
-                String(Number(modelConceptCounts[name]) || 0),
-              ),
-            )
-            a.addEventListener('click', function (e) {
-              if (e && e.preventDefault) e.preventDefault()
-              if (typeof onSelect === 'function') {
-                // The row's model is a scope, not part of the toggle: add it only when
-                // it is not selected yet, so clicking a sibling concept keeps the scope
-                // and clearing the row never drops the model.
-                var scoped = activeModels.indexOf(midLower) === -1
-                onSelect(
-                  (scoped ? formatFacetToken('model', mid) + ' ' : '') +
-                    formatFacetToken('concept', name),
-                )
-              }
-            })
-          }
-          cli.appendChild(a)
-          sub.appendChild(cli)
-        })
-        details.appendChild(sub)
-
-        li.appendChild(details)
-        host.appendChild(li)
-      })
-      rail.appendChild(list)
-      return
-    }
-
-    // Flat fallback (single-model console).
-    var cHdr = el('div', 'nn-rail-header')
-    cHdr.innerHTML = '<span>Concepts (' + (concepts ? concepts.length : 0) + ')</span>'
-    rail.appendChild(cHdr)
-
-    var list = mk('ul')
-    if (list) list.className = 'menu menu-xs bg-base-100 p-2 w-full'
-    var globalConcepts = Array.isArray(concepts) ? concepts : []
-    var railModel =
-      (state && (state.modelId || (state.meta && (state.meta.modelId || state.meta.model)))) || ''
-
-    globalConcepts.forEach(function (concept, index) {
-      var name = typeof concept === 'string' ? concept : concept.name
-      var cli = mk('li')
-      var a = mk('a')
-      if (a) {
-        var isActive = activeConcepts.indexOf(String(name).toLowerCase()) !== -1
-        a.className = 'nn-rail-item' + (isActive ? ' active' : '')
-        a.setAttribute('data-concept', String(name))
-        var cMeta = conceptMetaOf(globalConcepts, name)
-        var color = cMeta.hexColor
-        a.setAttribute('data-concept-slot', String(cMeta.slot))
-        if (color) a.style.setProperty('--rail-concept-color', color)
-        a.appendChild(
-          UI.Ku(
-            'section',
-            {
-              model: railModel,
-              concept: name,
-              label: name,
-              index: cMeta.index,
-              color: cMeta.color,
-            },
-            { doc: doc },
-          ),
-        )
-        a.appendChild(
-          el(
-            'span',
-            'nn-rail-count badge badge-ghost badge-xs',
-            String(Number(counts && counts[name]) || 0),
-          ),
-        )
-        var draftCount = draftCountsByConcept ? draftCountsByConcept[name] || 0 : 0
-        if (draftCount > 0) {
-          var badge = el('span', 'nn-rail-badge badge badge-sm badge-neutral', String(draftCount))
-          if (badge) {
-            badge.setAttribute('title', draftCount + ' unsent change(s)')
-            a.appendChild(badge)
-          }
-        }
-        a.addEventListener('click', function (e) {
-          if (e && e.preventDefault) e.preventDefault()
-          if (typeof onSelect === 'function') onSelect(formatFacetToken('concept', name))
-        })
-      }
-      cli.appendChild(a)
-      list.appendChild(cli)
-    })
-    rail.appendChild(list)
-  }
+  // Retired in favor of ScopeFilterBar: retained as a graceful no-op so legacy shells
+  // or external callers invoking `nnConsole.renderRail` or declaring `concept-rail` never fail.
+  function renderRail() {}
 
   // ---- Concept guidance panel ----------------------------------------------
   // Parity with the editor's RightGuidanceSidebar: when a single concept is in
@@ -6659,30 +6333,133 @@
   }
 
 
+  // The value a run recorded for one of its artifacts (issue #1604): the substituted path,
+  // the status and the sha256 the fold carries. A run's state is the only place the realized
+  // path lives — the procedure's Artifact element holds the template (`at::`).
+  function runArtifactRecord(state, slug) {
+    if (!state || !state.artifacts || !slug) return null
+    var row = state.artifacts[slug]
+    if (!row || typeof row !== 'object') return null
+    return {
+      status: String(row.status || ''),
+      value: typeof row.value === 'string' ? row.value : '',
+      rev: typeof row.rev === 'string' ? row.rev : '',
+      kind: String(row.kind || 'file'),
+      step: typeof row.step === 'string' ? row.step : '',
+    }
+  }
+
+  // The href a console-relative path needs: encodes each segment for a link, while a
+  // `file:///` page still resolves it beside the console file itself.
+  function consoleRelativeHref(path) {
+    return String(path || '')
+      .replace(/\\/g, '/')
+      .replace(/^\/+/, '')
+      .split('/')
+      .map(function (segment) {
+        try {
+          return encodeURIComponent(segment)
+        } catch (e) {
+          return segment
+        }
+      })
+      .join('/')
+  }
+
+  // The run a deep link reached an Artifact card from. The stepper passes `run=<id>` in the
+  // Navigator hash; a missing parameter or one naming no run of the payload returns null.
+  function runRecordedForArtifact(payload, artifact, runId) {
+    if (!payload || !artifact || !runId) return null
+    var model = payload.model || {}
+    var graphs = Array.isArray(model.procedureGraphs) ? model.procedureGraphs : []
+    for (var i = 0; i < graphs.length; i++) {
+      var runs = (graphs[i] && Array.isArray(graphs[i].runs) && graphs[i].runs) || []
+      for (var j = 0; j < runs.length; j++) {
+        var run = runs[j]
+        if (!run || String(run.id) !== String(runId)) continue
+        var slug = String(artifact.slug || '')
+        if (!slug) {
+          var fields = (artifact.fields && typeof artifact.fields === 'object' && artifact.fields) || {}
+          slug = String(fields.slug || String(artifact.id || '').split('@').pop() || '')
+        }
+        var record = runArtifactRecord(run.state, slug)
+        if (!record) return null
+        return { run: String(run.id), artifact: slug, record: record, def: artifact }
+      }
+    }
+    return null
+  }
+
+  // The block an Artifact card shows when it is reached from a run that recorded a value
+  // for it (issue #1604): status, the full sha256 and, for `kind file` with a value, a
+  // link to open the produced file relative to the console.
+  function artifactRunValueNode(doc, info) {
+    var record = info && info.record
+    if (!record) return null
+    var section = el('section', 'nn-artifact-run-value')
+    section.setAttribute('data-artifact-run-value', info.artifact)
+    section.appendChild(el('h3', 'nn-artifact-run-value-title', 'Run value'))
+    var list = el('dl', 'nn-artifact-run-value-list')
+    var addRow = function (label, value, cls) {
+      var row = el('div', 'nn-artifact-run-value-row')
+      row.appendChild(el('dt', null, label))
+      var dd = el('dd', null, value)
+      if (cls) dd.className = cls
+      row.appendChild(dd)
+      list.appendChild(row)
+      return dd
+    }
+    addRow('Status', record.status || 'recorded')
+    addRow('Run', info.run)
+    if (record.value) addRow('Value', record.value, 'nn-artifact-run-value-path')
+    if (record.rev) addRow('SHA-256', record.rev, 'nn-artifact-run-value-rev')
+    section.appendChild(list)
+    if (!record.value) {
+      section.appendChild(el('p', 'nn-artifact-run-value-pending', 'The run has not produced a file yet.'))
+      return section
+    }
+    if (record.kind === 'file') {
+      var link = el('a', 'nn-artifact-open-file', 'Open file')
+      link.setAttribute('data-artifact-open-file', 'true')
+      link.setAttribute('href', consoleRelativeHref(record.value))
+      link.setAttribute('target', '_blank')
+      link.setAttribute('rel', 'noopener')
+      link.setAttribute('title', 'Open ' + record.value)
+      section.appendChild(link)
+    }
+    return section
+  }
+
   // Opens any model, concept or element directly in the generic Navigator view, giving every
   // custom view and sheet one uniform breadcrumb, hash URL and element sheet experience.
   function openInNavigator(doc, target) {
     if (!doc || !target) return false
     var navBtn = doc.querySelector && doc.querySelector('.nn-view-tab[data-tab="navigator"]')
-    if (!navBtn) return false
+    var tabsApi = doc.__nnConsoleState && doc.__nnConsoleState.tabs
+    var canSelect = !!(tabsApi && typeof tabsApi.select === 'function')
+    // The tabs API is the authority that switches the panel and mounts the view; a console
+    // whose Navigator tab button is missing from the DOM can still be navigated through it
+    // (#1614). Only when neither exists is there nothing to open.
+    if (!navBtn && !canSelect) return false
     var parts = []
     if (target.focus) parts.push('focus=' + encodeURIComponent(String(target.focus)))
     if (target.concept) parts.push('concept=' + encodeURIComponent(String(target.concept)))
     if (target.element) parts.push('element=' + encodeURIComponent(String(target.element)))
     if (target.step) parts.push('step=' + encodeURIComponent(String(target.step)))
+    if (target.run) parts.push('run=' + encodeURIComponent(String(target.run)))
+    if (target.from) parts.push('from=' + encodeURIComponent(String(target.from)))
     var nextHash = '#navigator' + (parts.length ? '&' + parts.join('&') : '')
-    var tabsApi = doc.__nnConsoleState && doc.__nnConsoleState.tabs
     var alreadyActive = tabsApi
       ? tabsApi.current() === 'navigator'
-      : !!(navBtn.classList && navBtn.classList.contains('active'))
+      : !!(navBtn && navBtn.classList && navBtn.classList.contains('active'))
     var changed = doc.location && doc.location.hash !== nextHash
     if (doc.location) doc.location.hash = nextHash
     // Always select with fromHash=true so mountTabs keeps the deep-link hash intact instead
     // of overwriting it with plain `#navigator`.
     if (!alreadyActive) {
-      if (tabsApi && typeof tabsApi.select === 'function') {
+      if (canSelect) {
         tabsApi.select('navigator', true)
-      } else if (typeof navBtn.click === 'function') {
+      } else if (navBtn && typeof navBtn.click === 'function') {
         navBtn.click()
         if (doc.location && doc.location.hash !== nextHash) doc.location.hash = nextHash
       }
@@ -6723,6 +6500,7 @@
       var params = new URLSearchParams(hash.replace(/^#navigator&?/, ''))
       return { focus: params.get('focus') || '', concept: params.get('concept') || '',
         element: params.get('element') || '', step: params.get('step') || '', from: params.get('from') || '',
+        run: params.get('run') || '',
         field: params.get('field') || '', matrix: params.get('matrix') || '', address: params.get('address') || '',
         q: params.get('q') || '', sort: params.get('sort') || '', dir: params.get('dir') || '' }
     }
@@ -6732,6 +6510,13 @@
       ;['q', 'sort', 'dir'].forEach(function (key) {
         if (!Object.prototype.hasOwnProperty.call(next, key) && current[key]) next[key] = current[key]
       })
+      // The run an Artifact card was reached from (issue #1604) is not part of the
+      // Navigator's browsing address, so a crumb or filter change does not name it; keep it
+      // on the same element only, so opening another element drops the run context.
+      if (current.run && !Object.prototype.hasOwnProperty.call(next, 'run')) {
+        var sameElement = String(next.element || '') === String(current.element || '')
+        next.run = sameElement && current.element ? current.run : ''
+      }
       if (next.focus) {
         var def = next.field && (schema.concepts || []).find(function (c) { return c.name === next.concept })
         var family = def && def.declaredBy && def.declaredBy.family
@@ -6743,7 +6528,7 @@
       // Only an address a reader can share reaches the hash; bookkeeping does not.
       var ADDRESS_KEYS = {
         focus: 1, concept: 1, element: 1, step: 1, from: 1, field: 1, q: 1, sort: 1, dir: 1,
-        matrix: 1, address: 1,
+        matrix: 1, address: 1, run: 1,
       }
       Object.keys(next).forEach(function (key) {
         if (!ADDRESS_KEYS[key]) return
@@ -6752,8 +6537,15 @@
       return '#navigator' + (params.toString() ? '&' + params.toString() : '')
     }
     function go(next) {
+      next = Object.assign({}, next)
+      // The run an Artifact card was reached from (issue #1604) survives navigation to the
+      // same element (a crumb, a filter, the trail) and ends when the address leaves it.
+      if (current.run && !Object.prototype.hasOwnProperty.call(next, 'run')) {
+        var sameElement = String(next.element || '') === String(current.element || '')
+        next.run = sameElement && current.element ? current.run : ''
+      }
       var nextHash = hashOf(next)
-      var sameAddress = ['focus', 'concept', 'element', 'step', 'from', 'field', 'matrix'].every(function (key) {
+      var sameAddress = ['focus', 'concept', 'element', 'step', 'from', 'field', 'matrix', 'run'].every(function (key) {
         return String(next[key] || '') === String(current[key] || '')
       })
       if (sameAddress && doc.defaultView && doc.defaultView.history && doc.location.hash !== nextHash) {
@@ -7302,6 +7094,18 @@
       var cardHead = card.querySelector('.nn-card-head')
       if (cardHead) cardHead.insertBefore(levelBadge('element', isCoreModel(chosen)), cardHead.firstChild)
       host.appendChild(card)
+      // An Artifact reached from a run shows what the run recorded for it (issue #1604): the
+      // substituted path, status and sha256, and the produced file one click away. Without a
+      // run the card stays the procedure's Artifact definition. The block sits on the card
+      // itself, so it travels with the object the person is reading.
+      if (item.concept === 'Artifact' && current.run) {
+        var recorded = runRecordedForArtifact({ model: model }, item, current.run)
+        var valueBlock = recorded ? artifactRunValueNode(doc, recorded) : null
+        if (valueBlock) {
+          var sheetHost = card.querySelector('.nn-element-sheet, .nn-ku-sheet, .nn-card-body') || card
+          sheetHost.appendChild(valueBlock)
+        }
+      }
       var storage = chosen.storage || {}
       if (storage.kind === 'instance' && storage.concept === item.concept && String(storage.slug) === String(item.slug || String(item.id).split('@').pop())) {
         var contained = models.filter(function (m) { return parentModel(m) === chosen })
@@ -8715,13 +8519,6 @@
       })
       var dockChangesBtn = doc.querySelector('[data-nn="dock-changes"]')
       if (dockChangesBtn) dockChangesBtn.classList.toggle('active', tabId === 'review')
-      if (!scopedView && doc.querySelector) {
-        var railAside = doc.querySelector('aside.nn-rail')
-        if (railAside) {
-          railAside.style.display =
-            tabId === 'explorer' || tabId === STRUCTURE_VIEW_ID ? '' : 'none'
-        }
-      }
       if (prev) hook(prev, 'onHide')
       // Knowledge and Structure are the same explorer over two model slices: the
       // rendered cards belong to the tab that was showing, so switching re-renders.
@@ -15870,63 +15667,6 @@
       return byConcept
     }
 
-    // Rail selections accumulate (OR), matching the facet checkboxes: clicking a
-    // concept/model toggles it in the query instead of replacing the whole filter,
-    // so activating more than one concept unions the results.
-    //
-    // A rail token may carry MORE than one facet: a concept row nested under a model
-    // submits `model:<id> concept:<name>`, so the row narrows to its own model instead
-    // of filtering the whole domaiNN by that concept alone. Each facet toggles on its
-    // own, so re-clicking the row removes both.
-    function selectRailToken(token) {
-      var search = active.getElementById('nn-search')
-      var current = activeSearchQuery !== undefined ? activeSearchQuery : search ? search.value : ''
-      // Same operator grammar parseFilterQuery tokenizes with, kept as raw text so the
-      // value's case survives into the search box.
-      var incoming = String(token == null ? '' : token).match(
-        /[^\s"':]+:(?:"[^"]*"|'[^']*'|[^\s()]+)/g,
-      )
-      if (!incoming || !incoming.length) {
-        if (search) {
-          search.value = token
-          refresh(token)
-        }
-        return
-      }
-      var parsed = parseFilterQuery(current)
-      var ops = parsed.operators.slice()
-      var parsedIncoming = incoming.map(function (raw) {
-        var at = raw.indexOf(':')
-        return {
-          key: raw.slice(0, at).toLowerCase(),
-          val: raw.slice(at + 1).replace(/^["']|["']$/g, ''),
-          raw: raw,
-        }
-      })
-      function indexOfOp(op) {
-        for (var i = 0; i < ops.length; i++) {
-          if (ops[i].key === op.key && String(ops[i].val).toLowerCase() === op.val.toLowerCase()) {
-            return i
-          }
-        }
-        return -1
-      }
-      parsedIncoming.forEach(function (op) {
-        var at = indexOfOp(op)
-        if (at !== -1) ops.splice(at, 1)
-        else ops.push({ key: op.key, val: op.val, raw: op.raw })
-      })
-      var queryParts = parsed.textTokens.map(function (t) {
-        return t.indexOf(' ') !== -1 ? '"' + t + '"' : t
-      })
-      ops.forEach(function (op) {
-        queryParts.push(op.raw || formatFacetToken(op.key, op.val))
-      })
-      var next = queryParts.join(' ')
-      if (search) search.value = next
-      refresh(next)
-    }
-
     // Click-throughs add a facet instead of toggling it: clicking a chip or a
     // knowledge pill twice must not silently drop the filter.
     function addFacetToken(key, val) {
@@ -15935,7 +15675,10 @@
       var present = parseFilterQuery(current).operators.some(function (op) {
         return op.key === key && String(op.val).toLowerCase() === String(val).toLowerCase()
       })
-      if (!present) selectRailToken(formatFacetToken(key, val))
+      if (present) return
+      var token = formatFacetToken(key, val)
+      var next = current ? String(current).trim() + ' ' + token : token
+      applyFilterQuery(next)
     }
 
     var cardActions = {
@@ -16052,16 +15795,6 @@
         refresh(activeSearchQuery)
       })
       renderSummaryView(active, model, schema, meta)
-      renderRail(
-        active,
-        concepts,
-        counts,
-        draftCountsOf(currentDrafts),
-        selectRailToken,
-        state,
-        undefined,
-        scopedModelsOf(structureTabActive()),
-      )
     }
 
     // A listener may propose or remove drafts, which re-enters this function.
@@ -16254,16 +15987,6 @@
       mountNavbarActions(active, state)
       applyUnsentSignal(active, currentDrafts.length)
       setUnloadGuard(activeWindow, currentDrafts.length > 0)
-      renderRail(
-        active,
-        concepts,
-        counts,
-        draftCountsByConcept,
-        selectRailToken,
-        state,
-        undefined,
-        railModels,
-      )
       if (!scopedView) {
         renderConceptGuide(
           active,
