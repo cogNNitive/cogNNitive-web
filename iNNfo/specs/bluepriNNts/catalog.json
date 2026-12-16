@@ -136,6 +136,23 @@
           "url": "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/sources/spec_NN.md"
         }
       ]
+    },
+    "users": {
+      "name": "users",
+      "adopted": "V_0-1-0",
+      "tier": "core",
+      "access": "public",
+      "when_to_use": "Level-2 blueprint declaring the people who curate and review a domaiNN's kNNowledge: one compact document, one User element per person, used by the console for identity, attribution, avatars and stewardship. Declarative only: it grants and enforces nothing.",
+      "release_tag": "blueprints-v0.167.0",
+      "embedded_skills": [],
+      "versions": [
+        {
+          "blueprint_version": "V_0-1-0",
+          "spec_version": "V_0-5-0",
+          "title": "Users Blueprint",
+          "url": "https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/main/iNNfo/specs/bluepriNNts/users/spec_NN.md"
+        }
+      ]
     }
   },
   "warnings": []
