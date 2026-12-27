@@ -9101,10 +9101,6 @@ function normalizeParentSpec(fm) {
   }
   delete fm.parent;
 }
-function normalizeLegacyFieldNames(fm) {
-  if (fm.specification_version && !fm.spec_version) fm.spec_version = fm.specification_version;
-  if (fm.specification_url && !fm.spec_url) fm.spec_url = fm.specification_url;
-}
 function normalizeIncludes(fm) {
   const out = coerceList(fm.includes, (entry) => {
     if (typeof entry === "string") {
@@ -9157,20 +9153,6 @@ function normalizeSkills(fm) {
 function normalizeTopLevelAlias(fm) {
   if (fm.alias && typeof fm.alias === "object") fm.alias = normalizeAliasMap(fm.alias);
 }
-function normalizeMatrices(fm) {
-  if (!Array.isArray(fm.matrices)) return;
-  for (const raw of fm.matrices) {
-    const m = asRecord(raw);
-    if (!m) continue;
-    if (m.params && typeof m.params === "string" && !m.values) {
-      m.values = m.params.split(";").map((s) => s.trim());
-    }
-    if (m.widget && !m.widgetType) {
-      m.widgetType = m.widget;
-      delete m.widget;
-    }
-  }
-}
 function normalizeLevel(fm) {
   if (typeof fm.level !== "string") return;
   const trimmed = fm.level.trim();
@@ -9179,12 +9161,10 @@ function normalizeLevel(fm) {
 }
 var NORMALIZERS = [
   normalizeParentSpec,
-  normalizeLegacyFieldNames,
   normalizeIncludes,
   normalizeProcedures,
   normalizeSkills,
   normalizeTopLevelAlias,
-  normalizeMatrices,
   normalizeLevel
 ];
 function parseFrontmatter(content, onError) {
@@ -15273,10 +15253,21 @@ async function removeOrphanMirrors(root, aliases) {
   return results;
 }
 
+// iNNfo/packages/nn-core/src/legacy/migrate-command.ts
+var MIGRATE_DOMAIN_COMMAND = "node ~/.agents/skills/nn-update/scripts/migrate-domain.js";
+function migrateDomainCommand(mode) {
+  return `${MIGRATE_DOMAIN_COMMAND} --domain-dir <dir> ${mode}`;
+}
+var IMPORT_AS_SOURCE_COMMAND = migrateDomainCommand(
+  "--import-as-source --new-domain-dir <new-dir>"
+);
+function retiredFieldDetail(concept, element, field, replacement) {
+  return `${concept} "${element}" uses retired field "${field}::" instead of "${replacement}::". Run \`${IMPORT_AS_SOURCE_COMMAND}\`.`;
+}
+
 // iNNfo/packages/nn-core/src/sync/declarations.ts
 var SOURCES_CATALOG_FILE = "sources/sources_NN.md";
 var CONCEPT2 = "Synchronization";
-var MIGRATE_HINT = "node skills/nn-update/scripts/migrate-domain.js --domain-dir <dir> --import-as-source --new-domain-dir <new-dir>";
 var text = (value) => typeof value === "string" ? value.trim() : "";
 function readSynchronizations(catalog) {
   const synchronizations = [];
@@ -15286,7 +15277,7 @@ function readSynchronizations(catalog) {
     if (el.fields["state"] !== void 0) {
       diagnostics.push({
         path: `elements.${CONCEPT2}.${el.name}.fields.state`,
-        message: `LEGACY_SYNCHRONIZATION_STATE: Synchronization "${el.name}" uses retired field "state::" instead of "status::". Run \`${MIGRATE_HINT}\`.`,
+        message: `LEGACY_SYNCHRONIZATION_STATE: ${retiredFieldDetail(CONCEPT2, el.name, "state", "status")}`,
         severity: "error",
         code: "LEGACY_SYNCHRONIZATION_STATE",
         meta: { field: "state" }
