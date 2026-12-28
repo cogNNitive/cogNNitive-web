@@ -156,35 +156,100 @@ agent-bootstrap:
       commit: "d9c57efead0845b6d6be3a00131aa5c4c89ed752"
   console-assets:
     - file: iNNfo/specs/bluepriNNts/console/nn-console.bundle.js
-      version: "0.128.2"
-      ref: "nn-console-v0.128.2"
-      commit: "7ff241e0b1bfad8ad1ff9c89e4674f32bc2e84c1"
-      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/7ff241e0b1bfad8ad1ff9c89e4674f32bc2e84c1/iNNfo/specs/bluepriNNts/console/nn-console.bundle.js
+      version: "0.128.3"
+      ref: "nn-console-v0.128.3"
+      commit: "5b8d388f7dab279a988baafc02b904f273f44c18"
+      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/5b8d388f7dab279a988baafc02b904f273f44c18/iNNfo/specs/bluepriNNts/console/nn-console.bundle.js
     - file: iNNfo/specs/bluepriNNts/console/artifact_shell.html
-      version: "0.128.2"
-      ref: "nn-console-v0.128.2"
-      commit: "7ff241e0b1bfad8ad1ff9c89e4674f32bc2e84c1"
-      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/7ff241e0b1bfad8ad1ff9c89e4674f32bc2e84c1/iNNfo/specs/bluepriNNts/console/artifact_shell.html
+      version: "0.128.3"
+      ref: "nn-console-v0.128.3"
+      commit: "5b8d388f7dab279a988baafc02b904f273f44c18"
+      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/5b8d388f7dab279a988baafc02b904f273f44c18/iNNfo/specs/bluepriNNts/console/artifact_shell.html
     - file: scripts/export-console.mjs
-      version: "0.128.2"
-      ref: "nn-console-v0.128.2"
-      commit: "7ff241e0b1bfad8ad1ff9c89e4674f32bc2e84c1"
-      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/7ff241e0b1bfad8ad1ff9c89e4674f32bc2e84c1/scripts/export-console.mjs
+      version: "0.128.3"
+      ref: "nn-console-v0.128.3"
+      commit: "5b8d388f7dab279a988baafc02b904f273f44c18"
+      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/5b8d388f7dab279a988baafc02b904f273f44c18/scripts/export-console.mjs
     - file: scripts/console-views.mjs
-      version: "0.128.2"
-      ref: "nn-console-v0.128.2"
-      commit: "7ff241e0b1bfad8ad1ff9c89e4674f32bc2e84c1"
-      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/7ff241e0b1bfad8ad1ff9c89e4674f32bc2e84c1/scripts/console-views.mjs
+      version: "0.128.3"
+      ref: "nn-console-v0.128.3"
+      commit: "5b8d388f7dab279a988baafc02b904f273f44c18"
+      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/5b8d388f7dab279a988baafc02b904f273f44c18/scripts/console-views.mjs
+    - file: scripts/console-export-assets.mjs
+      version: "0.128.3"
+      ref: "nn-console-v0.128.3"
+      commit: "5b8d388f7dab279a988baafc02b904f273f44c18"
+      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/5b8d388f7dab279a988baafc02b904f273f44c18/scripts/console-export-assets.mjs
+    - file: scripts/console-export-embeds.mjs
+      version: "0.128.3"
+      ref: "nn-console-v0.128.3"
+      commit: "5b8d388f7dab279a988baafc02b904f273f44c18"
+      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/5b8d388f7dab279a988baafc02b904f273f44c18/scripts/console-export-embeds.mjs
+    - file: scripts/console-export-files.mjs
+      version: "0.128.3"
+      ref: "nn-console-v0.128.3"
+      commit: "5b8d388f7dab279a988baafc02b904f273f44c18"
+      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/5b8d388f7dab279a988baafc02b904f273f44c18/scripts/console-export-files.mjs
+    - file: scripts/console-export-open.mjs
+      version: "0.128.3"
+      ref: "nn-console-v0.128.3"
+      commit: "5b8d388f7dab279a988baafc02b904f273f44c18"
+      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/5b8d388f7dab279a988baafc02b904f273f44c18/scripts/console-export-open.mjs
+    - file: scripts/console-export-output.mjs
+      version: "0.128.3"
+      ref: "nn-console-v0.128.3"
+      commit: "5b8d388f7dab279a988baafc02b904f273f44c18"
+      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/5b8d388f7dab279a988baafc02b904f273f44c18/scripts/console-export-output.mjs
+    - file: scripts/console-export-page.mjs
+      version: "0.128.3"
+      ref: "nn-console-v0.128.3"
+      commit: "5b8d388f7dab279a988baafc02b904f273f44c18"
+      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/5b8d388f7dab279a988baafc02b904f273f44c18/scripts/console-export-page.mjs
+    - file: scripts/console-export-rebase.mjs
+      version: "0.128.3"
+      ref: "nn-console-v0.128.3"
+      commit: "5b8d388f7dab279a988baafc02b904f273f44c18"
+      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/5b8d388f7dab279a988baafc02b904f273f44c18/scripts/console-export-rebase.mjs
+    - file: scripts/console-export-runs.mjs
+      version: "0.128.3"
+      ref: "nn-console-v0.128.3"
+      commit: "5b8d388f7dab279a988baafc02b904f273f44c18"
+      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/5b8d388f7dab279a988baafc02b904f273f44c18/scripts/console-export-runs.mjs
+    - file: scripts/console-export-scaffold.mjs
+      version: "0.128.3"
+      ref: "nn-console-v0.128.3"
+      commit: "5b8d388f7dab279a988baafc02b904f273f44c18"
+      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/5b8d388f7dab279a988baafc02b904f273f44c18/scripts/console-export-scaffold.mjs
+    - file: scripts/console-export-scan.mjs
+      version: "0.128.3"
+      ref: "nn-console-v0.128.3"
+      commit: "5b8d388f7dab279a988baafc02b904f273f44c18"
+      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/5b8d388f7dab279a988baafc02b904f273f44c18/scripts/console-export-scan.mjs
+    - file: scripts/console-export-status.mjs
+      version: "0.128.3"
+      ref: "nn-console-v0.128.3"
+      commit: "5b8d388f7dab279a988baafc02b904f273f44c18"
+      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/5b8d388f7dab279a988baafc02b904f273f44c18/scripts/console-export-status.mjs
+    - file: scripts/console-export-versions.mjs
+      version: "0.128.3"
+      ref: "nn-console-v0.128.3"
+      commit: "5b8d388f7dab279a988baafc02b904f273f44c18"
+      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/5b8d388f7dab279a988baafc02b904f273f44c18/scripts/console-export-versions.mjs
+    - file: scripts/console-export-write.mjs
+      version: "0.128.3"
+      ref: "nn-console-v0.128.3"
+      commit: "5b8d388f7dab279a988baafc02b904f273f44c18"
+      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/5b8d388f7dab279a988baafc02b904f273f44c18/scripts/console-export-write.mjs
     - file: iNNfo/specs/bluepriNNts/console/nn-ui.css
-      version: "0.128.2"
-      ref: "nn-console-v0.128.2"
-      commit: "7ff241e0b1bfad8ad1ff9c89e4674f32bc2e84c1"
-      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/7ff241e0b1bfad8ad1ff9c89e4674f32bc2e84c1/iNNfo/specs/bluepriNNts/console/nn-ui.css
+      version: "0.128.3"
+      ref: "nn-console-v0.128.3"
+      commit: "5b8d388f7dab279a988baafc02b904f273f44c18"
+      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/5b8d388f7dab279a988baafc02b904f273f44c18/iNNfo/specs/bluepriNNts/console/nn-ui.css
     - file: iNNfo/specs/bluepriNNts/console/console-payload.generated.cjs
-      version: "0.128.2"
-      ref: "nn-console-v0.128.2"
-      commit: "7ff241e0b1bfad8ad1ff9c89e4674f32bc2e84c1"
-      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/7ff241e0b1bfad8ad1ff9c89e4674f32bc2e84c1/iNNfo/specs/bluepriNNts/console/console-payload.generated.cjs
+      version: "0.128.3"
+      ref: "nn-console-v0.128.3"
+      commit: "5b8d388f7dab279a988baafc02b904f273f44c18"
+      url: https://raw.githubusercontent.com/cogNNitive/cogNNitive-web/5b8d388f7dab279a988baafc02b904f273f44c18/iNNfo/specs/bluepriNNts/console/console-payload.generated.cjs
   workflows:
     - id: knowledge
       label: Create iNNfo kNNowledge
