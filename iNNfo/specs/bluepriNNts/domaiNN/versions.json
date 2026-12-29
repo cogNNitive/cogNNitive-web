@@ -1,0 +1,34 @@
+{
+  "versions": [
+    {
+      "version": "V_0-5-3",
+      "tag": "blueprints-v0.186.6",
+      "commit": "dc24270a0cc9d8d9792cecf3671b8dcaefc9afae"
+    },
+    {
+      "version": "V_0-5-2",
+      "tag": "blueprints-v0.186.3",
+      "commit": "f88b8971cbdbe96df5868d3f495855331e0ba244"
+    },
+    {
+      "version": "V_0-5-1",
+      "tag": "blueprints-v0.186.2",
+      "commit": "a94228483b60652e41de45931ff405c6abeb223c"
+    },
+    {
+      "version": "V_0-5-0",
+      "tag": "blueprints-v0.186.0",
+      "commit": "0606afb3cff03c9d4d065638a70fdd49a8b62c02"
+    },
+    {
+      "version": "V_0-4-3",
+      "tag": "blueprints-v0.184.1",
+      "commit": "96ab2d9b45f2e37f41ea3018ed234ef8b6fc054e"
+    },
+    {
+      "version": "V_0-4-2",
+      "tag": "blueprints-v0.157.0",
+      "commit": "2df6b087c509352899b3c30dc0a944e7b28c8443"
+    }
+  ]
+}
